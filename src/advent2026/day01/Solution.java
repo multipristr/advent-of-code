@@ -2,6 +2,7 @@ package src.advent2026.day01;
 
 import src.PuzzleSolver;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -50,16 +51,20 @@ public class Solution extends PuzzleSolver<Long, Long> {
 
     @Override
     public Long solvePartOne(Stream<String> lines) {
-        var idCounts = lines.collect(Collectors.groupingBy(Long::parseLong, Collectors.counting()));
-        return idCounts.entrySet().stream()
-                .sorted(Map.Entry.<Long, Long>comparingByValue().reversed())
-                .limit(3)
-                .mapToLong(Map.Entry::getKey)
-                .reduce(1L, (a, b) -> a * b);
+        return solve(lines, Map.Entry.<Long, Long>comparingByValue().reversed());
     }
 
     @Override
     public Long solvePartTwo(Stream<String> lines) {
-        throw new UnsupportedOperationException("Not yet implemented");
+        return solve(lines, Map.Entry.comparingByValue());
+    }
+
+    private long solve(Stream<String> lines, Comparator<Map.Entry<Long, Long>> comparator) {
+        var idCounts = lines.collect(Collectors.groupingBy(Long::parseLong, Collectors.counting()));
+        return idCounts.entrySet().stream()
+                .sorted(comparator)
+                .limit(3)
+                .mapToLong(Map.Entry::getKey)
+                .reduce(1L, (a, b) -> a * b);
     }
 }
