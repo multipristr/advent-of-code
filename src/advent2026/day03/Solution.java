@@ -159,18 +159,7 @@ public class Solution extends PuzzleSolver<Long, Long> {
                 if (mapRow[column1] != '#') {
                     continue;
                 }
-                for (int column2 = column1 + 1; column2 < mapRow.length; column2++) {
-                    if (mapRow[column2] != '#') {
-                        continue;
-                    }
-                    var bottomSquareRow = row + column2 - column1;
-                    if (bottomSquareRow < map.length) {
-                        var bottomMapRow = map[bottomSquareRow];
-                        if (bottomMapRow[column1] == '#' && bottomMapRow[column2] == '#') {
-                            ++squareCount;
-                        }
-                    }
-                }
+                squareCount += countRowSquares(map, row, column1, row);
             }
         }
         return squareCount;
@@ -188,23 +177,29 @@ public class Solution extends PuzzleSolver<Long, Long> {
                     continue;
                 }
                 for (int row2 = row1; row2 < map.length; row2++) {
-                    var mapRow2 = map[row2];
-                    for (int column2 = column1 + 1; column2 < mapRow2.length; column2++) {
-                        if (mapRow2[column2] != '#') {
-                            continue;
-                        }
-
-                        var rowDifference = row2 - row1;
-                        var columnDifference = column2 - column1;
-                        if (isTreeAt(map, row1, rowDifference, column1, columnDifference)
-                                && isTreeAt(map, row2, rowDifference, column2, columnDifference)) {
-                            ++squareCount;
-                        }
-                    }
+                    squareCount += countRowSquares(map, row1, column1, row2);
                 }
             }
         }
         return squareCount;
+    }
+
+    private static long countRowSquares(char[][] map, int row1, int column1, int row2) {
+        long squareRowCount = 0;
+        var mapRow2 = map[row2];
+        for (int column2 = column1 + 1; column2 < mapRow2.length; column2++) {
+            if (mapRow2[column2] != '#') {
+                continue;
+            }
+
+            var rowDifference = row2 - row1;
+            var columnDifference = column2 - column1;
+            if (isTreeAt(map, row1, rowDifference, column1, columnDifference)
+                    && isTreeAt(map, row2, rowDifference, column2, columnDifference)) {
+                ++squareRowCount;
+            }
+        }
+        return squareRowCount;
     }
 
     private static boolean isTreeAt(char[][] map, int row, int rowDifference, int column, int columnDifference) {
