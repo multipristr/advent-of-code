@@ -86,8 +86,8 @@ public class Solution extends PuzzleSolver<Long, Long> {
         return barcode.length();
     }
 
-    private static boolean isRepeatingInBarcode(String barcode, int instructionsCount) {
-        var instructions = new char[instructionsCount];
+    private static boolean isRepeatingInBarcode(String barcode, int instructionsLength) {
+        var instructions = new char[instructionsLength];
 
         for (int i = 0; i < barcode.length(); i++) {
             var color = barcode.charAt(i);
@@ -95,7 +95,7 @@ public class Solution extends PuzzleSolver<Long, Long> {
                 continue;
             }
 
-            var instructionsPosition = i % instructionsCount;
+            var instructionsPosition = i % instructionsLength;
             if (instructions[instructionsPosition] == Character.MIN_VALUE) {
                 instructions[instructionsPosition] = color;
             } else if (instructions[instructionsPosition] != color) {
