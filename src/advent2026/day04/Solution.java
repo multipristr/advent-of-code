@@ -2,16 +2,11 @@ package src.advent2026.day04;
 
 import src.PuzzleSolver;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public class Solution extends PuzzleSolver<Long, Long> {
-    private static final char[] COLORS = {'r', 'o', 'y', 'g', 'b', 'v'};
 
     public static void main(String[] args) {
         new Solution().run();
@@ -73,62 +68,41 @@ public class Solution extends PuzzleSolver<Long, Long> {
 
     @Override
     public Long solvePartOne(Stream<String> lines) {
-        return lines.parallel()
-                .mapToLong(line -> {
-                    Map<Character, Integer> letterCounts = new HashMap<>(line.length());
-                    for (int i = 0; i < line.length(); i++) {
-                        letterCounts.merge(line.charAt(i), 1, Integer::sum);
-                    }
-                    if (letterCounts.size() == 1 || letterCounts.size() == 2 && letterCounts.containsKey('?')) {
-                        return 1L;
-                    }
-
-                    Collection<String> barcodes = new ArrayList<>();
-                    generateAllPossibleBarcodes(barcodes, 0, line);
-                    return barcodes.stream()
-                            .mapToLong(barcode -> findMinimumInstructions(barcode).length())
-                            .min().orElseThrow();
-                })
-                .sum();
-    }
-
-    private void generateAllPossibleBarcodes(Collection<String> barcodes, int fromIndex, String barcode) {
-        var replacementIndex = barcode.indexOf("?", fromIndex);
-        if (replacementIndex < 0) {
-            barcodes.add(barcode);
-            return;
-        }
-
-        for (char color : COLORS) {
-            var newBarcode = barcode.substring(0, replacementIndex) + color + barcode.substring(replacementIndex + 1);
-            generateAllPossibleBarcodes(barcodes, replacementIndex + 1, newBarcode);
-        }
-    }
-
-    private static String findMinimumInstructions(String barcode) {
-        int n = barcode.length();
-        for (int len = 1; len <= n; len++) {
-            boolean matches = true;
-            for (int i = len; i < n; i++) {
-                if (barcode.charAt(i) != barcode.charAt(i % len)) {
-                    matches = false;
-                    break;
-                }
-            }
-            if (matches) {
-                return barcode.substring(0, len);
-            }
-        }
-        return barcode;
+        return lines.mapToLong(this::findMinimumInstructions).sum();
     }
 
     @Override
     public Long solvePartTwo(Stream<String> lines) {
-        String originalBarcode = lines.collect(Collectors.joining());
-        Collection<String> barcodes = new ArrayList<>();
-        generateAllPossibleBarcodes(barcodes, 0, originalBarcode);
-        return barcodes.parallelStream()
-                .mapToLong(barcode -> findMinimumInstructions(barcode).length())
-                .min().orElseThrow();
+        var longBarcode = lines.collect(Collectors.joining());
+        return findMinimumInstructions(longBarcode);
+    }
+
+    private long findMinimumInstructions(String barcode) {
+        for (int instructionsLength = 1; instructionsLength < barcode.length(); instructionsLength++) {
+            if (isRepeatingInBarcode(barcode, instructionsLength)) {
+                return instructionsLength;
+            }
+        }
+        return barcode.length();
+    }
+
+    private static boolean isRepeatingInBarcode(String barcode, int instructionsCount) {
+        var instructions = new char[instructionsCount];
+
+        for (int i = 0; i < barcode.length(); i++) {
+            var color = barcode.charAt(i);
+            if (color == '?') {
+                continue;
+            }
+
+            var instructionsPosition = i % instructionsCount;
+            if (instructions[instructionsPosition] == Character.MIN_VALUE) {
+                instructions[instructionsPosition] = color;
+            } else if (instructions[instructionsPosition] != color) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }
