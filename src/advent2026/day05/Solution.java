@@ -4,9 +4,9 @@ import src.PuzzleSolver;
 
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -34,28 +34,23 @@ public class Solution extends PuzzleSolver<Long, Long> {
 
     @Override
     public Long solvePartOne(Stream<String> lines) {
-        var buttonFunctionalities = lines.flatMap(line -> Arrays.stream(line.split("\\s+")))
-                .map(this::mapButtonToFunctionality)
-                .collect(Collectors.toList());
-
-        Set<Integer> reachableNumbers = new HashSet<>();
-        reachableNumbers.add(0);
-        pressButtons(buttonFunctionalities, reachableNumbers, 0, 3);
-        return reachableNumbers.stream()
-                .mapToLong(i -> i)
-                .sum();
+        return solve(lines, 3);
     }
 
     @Override
     public Long solvePartTwo(Stream<String> lines) {
+        return solve(lines, Integer.MAX_VALUE);
+    }
+
+    private long solve(Stream<String> lines, int buttonPresses) {
         var buttonFunctionalities = lines.flatMap(line -> Arrays.stream(line.split("\\s+")))
                 .map(this::mapButtonToFunctionality)
                 .collect(Collectors.toList());
 
-        Set<Integer> reachableNumbers = new HashSet<>();
-        reachableNumbers.add(0);
-        pressButtons(buttonFunctionalities, reachableNumbers, 0, 99);
-        return reachableNumbers.stream()
+        Map<Integer, Integer> reachableNumberButtonPresses = new HashMap<>(10_000);
+        reachableNumberButtonPresses.put(0, buttonPresses);
+        pressButtons(buttonFunctionalities, reachableNumberButtonPresses, 0, buttonPresses);
+        return reachableNumberButtonPresses.keySet().stream()
                 .mapToLong(i -> i)
                 .sum();
     }
@@ -87,14 +82,22 @@ public class Solution extends PuzzleSolver<Long, Long> {
         }
     }
 
-    private static void pressButtons(Collection<Function<Integer, Integer>> buttonFunctionalities, Collection<Integer> reachableNumbers, int displayValue, int remainingButtonPresses) {
+    private static void pressButtons(Collection<Function<Integer, Integer>> buttonFunctionalities, Map<Integer, Integer> reachableNumbers,
+                                     int displayValue, int remainingButtonPresses) {
         if (remainingButtonPresses <= 0) {
             return;
         }
         var nextButtonPresses = remainingButtonPresses - 1;
         for (Function<Integer, Integer> buttonFunctionality : buttonFunctionalities) {
             var newDisplayValue = buttonFunctionality.apply(displayValue);
-            reachableNumbers.add(newDisplayValue);
+            if (newDisplayValue > 9999) {
+                continue;
+            }
+            var previousButtonPresses = reachableNumbers.get(newDisplayValue);
+            if (previousButtonPresses != null && previousButtonPresses >= nextButtonPresses) {
+                continue;
+            }
+            reachableNumbers.put(newDisplayValue, nextButtonPresses);
             pressButtons(buttonFunctionalities, reachableNumbers, newDisplayValue, nextButtonPresses);
         }
     }
