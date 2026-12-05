@@ -66,8 +66,8 @@ public class Solution extends PuzzleSolver<Long, Long> {
             var targetValue = button.charAt(1);
             var replacementValue = button.charAt(4);
             return displayValue -> {
-                var olddisplayString = Integer.toString(displayValue);
-                var newDisplayString = olddisplayString.replace(targetValue, replacementValue);
+                var oldDisplayString = Integer.toString(displayValue);
+                var newDisplayString = oldDisplayString.replace(targetValue, replacementValue);
                 return Integer.parseInt(newDisplayString);
             };
         } else if (Character.isDigit(button.charAt(1))) {
