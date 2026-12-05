@@ -3,10 +3,9 @@ package src.advent2026.day05;
 import src.PuzzleSolver;
 
 import java.util.Arrays;
-import java.util.Collection;
-import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -47,12 +46,25 @@ public class Solution extends PuzzleSolver<Long, Long> {
                 .map(this::mapButtonToFunctionality)
                 .collect(Collectors.toList());
 
-        Map<Integer, Integer> reachableNumberButtonPresses = new HashMap<>(10_000);
-        reachableNumberButtonPresses.put(0, buttonPresses);
-        pressButtons(buttonFunctionalities, reachableNumberButtonPresses, 0, buttonPresses);
-        return reachableNumberButtonPresses.keySet().stream()
-                .mapToLong(i -> i)
-                .sum();
+        long reachableNumbersSum = 0;
+        Set<Integer> reachableNumbers = new HashSet<>(10_000);
+        reachableNumbers.add(0);
+        for (int buttonPress = 0; buttonPress < buttonPresses; buttonPress++) {
+            Set<Integer> pressReachedNumbers = new HashSet<>(10_000);
+            for (var displayValue : reachableNumbers) {
+                for (var buttonFunctionality : buttonFunctionalities) {
+                    var newDisplayValue = buttonFunctionality.apply(displayValue);
+                    if (newDisplayValue < 10_000 && !reachableNumbers.contains(newDisplayValue) && pressReachedNumbers.add(newDisplayValue)) {
+                        reachableNumbersSum += newDisplayValue;
+                    }
+                }
+            }
+            if (pressReachedNumbers.isEmpty()) {
+                break;
+            }
+            reachableNumbers.addAll(pressReachedNumbers);
+        }
+        return reachableNumbersSum;
     }
 
     private Function<Integer, Integer> mapButtonToFunctionality(String button) {
@@ -79,26 +91,6 @@ public class Solution extends PuzzleSolver<Long, Long> {
             return displayValue -> displayValue / 10;
         } else {
             throw new UnsupportedOperationException("Unknown button functionality: " + button);
-        }
-    }
-
-    private static void pressButtons(Collection<Function<Integer, Integer>> buttonFunctionalities, Map<Integer, Integer> reachableNumbers,
-                                     int displayValue, int remainingButtonPresses) {
-        if (remainingButtonPresses <= 0) {
-            return;
-        }
-        var nextButtonPresses = remainingButtonPresses - 1;
-        for (Function<Integer, Integer> buttonFunctionality : buttonFunctionalities) {
-            var newDisplayValue = buttonFunctionality.apply(displayValue);
-            if (newDisplayValue > 9999) {
-                continue;
-            }
-            var previousButtonPresses = reachableNumbers.get(newDisplayValue);
-            if (previousButtonPresses != null && previousButtonPresses >= nextButtonPresses) {
-                continue;
-            }
-            reachableNumbers.put(newDisplayValue, nextButtonPresses);
-            pressButtons(buttonFunctionalities, reachableNumbers, newDisplayValue, nextButtonPresses);
         }
     }
 }
