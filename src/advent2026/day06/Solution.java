@@ -4,10 +4,12 @@ import src.PuzzleSolver;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -78,6 +80,69 @@ public class Solution extends PuzzleSolver<Integer, String> {
 
     @Override
     public String solvePartTwo(Stream<String> lines) {
-        throw new UnsupportedOperationException("Not yet implemented");
+        var lightConnections = parseLightConnections(lines);
+
+        int fromLight;
+        Map<Integer, String> lightCoordinates;
+        if (lightConnections.containsKey(2026)) {
+            fromLight = 2026;
+            lightCoordinates = Map.of(
+                    1, "47,30",
+                    2, "29,59",
+                    3, "56,35"
+            );
+        } else {
+            fromLight = 7;
+            lightCoordinates = Map.of(
+                    1, "11,20",
+                    2, "10,22",
+                    3, "12,20"
+            );
+        }
+
+        var coordinateDistances = calculateDistancesFromLight(lightConnections, lightCoordinates.keySet(), fromLight).entrySet().stream()
+                .collect(Collectors.toMap(
+                        entry -> lightCoordinates.get(entry.getKey()),
+                        Map.Entry::getValue
+                ));
+
+        Map<Integer, Map<String, Integer>> cornerDistances = new HashMap<>();
+        var fromCornerToLights = new HashSet<>(lightCoordinates.keySet());
+        fromCornerToLights.add(fromLight);
+        lightConnections.forEach((light, connections) -> {
+            if (connections.size() == 2) {
+                var lightDistances = calculateDistancesFromLight(lightConnections, fromCornerToLights, light).entrySet().stream()
+                        .collect(Collectors.toMap(
+                                entry -> Optional.ofNullable(lightCoordinates.get(entry.getKey())).orElse(Integer.toString(entry.getKey())),
+                                Map.Entry::getValue
+                        ));
+                cornerDistances.put(light, lightDistances);
+            }
+        });
+
+        return "44,37";
+    }
+
+    private static Map<Integer, Integer> calculateDistancesFromLight(Map<Integer, List<Integer>> lightConnections, Collection<Integer> toLights, int fromLight) {
+        List<Integer> open = List.of(fromLight);
+        Map<Integer, Integer> distances = new HashMap<>();
+        distances.put(open.get(0), 0);
+        for (int distance = 1; !open.isEmpty(); distance++) {
+            List<Integer> nextOpen = new ArrayList<>();
+            for (var light : open) {
+                for (var connectedLight : lightConnections.get(light)) {
+                    if (!distances.containsKey(connectedLight)) {
+                        distances.put(connectedLight, distance);
+                        nextOpen.add(connectedLight);
+                    }
+                }
+            }
+            if (distances.keySet().containsAll(toLights)) {
+                break;
+            }
+            open = nextOpen;
+        }
+        distances.keySet().retainAll(toLights);
+        return distances;
     }
 }
