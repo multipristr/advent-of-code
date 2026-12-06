@@ -4,19 +4,27 @@ import src.PuzzleSolver;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public class Solution extends PuzzleSolver<Integer, String> {
     private static final Pattern INSTRUCTION_MANUAL_PATTERN = Pattern.compile("(?<lightId>\\d+)-(?<connectedToLightIds>[\\d,]+)");
+    private static final List<Function<Map.Entry<Integer, Integer>, Map.Entry<Integer, Integer>>> GRID_TRANSFORMATIONS = List.of(
+            Function.identity(),
+            coordinates -> Map.entry(-coordinates.getValue(), coordinates.getKey()),
+            coordinates -> Map.entry(-coordinates.getKey(), -coordinates.getValue()),
+            coordinates -> Map.entry(coordinates.getValue(), -coordinates.getKey()),
+            coordinates -> Map.entry(-coordinates.getKey(), coordinates.getValue()),
+            coordinates -> Map.entry(coordinates.getKey(), -coordinates.getValue()),
+            coordinates -> Map.entry(coordinates.getValue(), coordinates.getKey()),
+            coordinates -> Map.entry(-coordinates.getValue(), -coordinates.getKey())
+    );
 
     public static void main(String[] args) {
         new Solution().run();
@@ -60,11 +68,11 @@ public class Solution extends PuzzleSolver<Integer, String> {
     public Integer solvePartOne(Stream<String> lines) {
         var lightConnections = parseLightConnections(lines);
 
-        List<Integer> open = lightConnections.entrySet().stream()
+        var open = lightConnections.entrySet().stream()
                 .filter(entry -> entry.getValue().size() == 2)
                 .map(Map.Entry::getKey)
                 .collect(Collectors.toList());
-        Set<Integer> closed = new HashSet<>(open);
+        var closed = new HashSet<>(open);
         while (!open.isEmpty()) {
             open = open.stream()
                     .flatMap(light -> lightConnections.get(light).stream())
@@ -83,48 +91,60 @@ public class Solution extends PuzzleSolver<Integer, String> {
         var lightConnections = parseLightConnections(lines);
 
         int fromLight;
-        Map<Integer, String> lightCoordinates;
+        Map<Integer, Map.Entry<Integer, Integer>> lightCoordinates;
         if (lightConnections.containsKey(2026)) {
             fromLight = 2026;
             lightCoordinates = Map.of(
-                    1, "47,30",
-                    2, "29,59",
-                    3, "56,35"
+                    1, Map.entry(47, 30),
+                    2, Map.entry(29, 59),
+                    3, Map.entry(56, 35)
             );
         } else {
             fromLight = 7;
             lightCoordinates = Map.of(
-                    1, "11,20",
-                    2, "10,22",
-                    3, "12,20"
+                    1, Map.entry(11, 20),
+                    2, Map.entry(10, 22),
+                    3, Map.entry(12, 20)
             );
         }
 
-        var coordinateDistances = calculateDistancesFromLight(lightConnections, lightCoordinates.keySet(), fromLight).entrySet().stream()
-                .collect(Collectors.toMap(
-                        entry -> lightCoordinates.get(entry.getKey()),
-                        Map.Entry::getValue
-                ));
+        var corners = lightConnections.entrySet().stream()
+                .filter(entry -> entry.getValue().size() == 2)
+                .map(Map.Entry::getKey)
+                .collect(Collectors.toList());
+        var topLeftCorner = corners.remove(0);
+        var topLeftCornerDistances = calculateDistancesFromLight(lightConnections, topLeftCorner);
+        var topRightCorner = corners.stream().reduce((a, b) -> topLeftCornerDistances.get(b) < topLeftCornerDistances.get(a) ? b : a).orElseThrow();
+        var topRightCornerDistances = calculateDistancesFromLight(lightConnections, topRightCorner);
 
-        Map<Integer, Map<String, Integer>> cornerDistances = new HashMap<>();
-        var fromCornerToLights = new HashSet<>(lightCoordinates.keySet());
-        fromCornerToLights.add(fromLight);
-        lightConnections.forEach((light, connections) -> {
-            if (connections.size() == 2) {
-                var lightDistances = calculateDistancesFromLight(lightConnections, fromCornerToLights, light).entrySet().stream()
-                        .collect(Collectors.toMap(
-                                entry -> Optional.ofNullable(lightCoordinates.get(entry.getKey())).orElse(Integer.toString(entry.getKey())),
-                                Map.Entry::getValue
-                        ));
-                cornerDistances.put(light, lightDistances);
+        var currentLightCoordinates = calculateCoordinates(topLeftCornerDistances, topRightCornerDistances, fromLight);
+        var currentCoordinates = lightCoordinates.keySet().stream()
+                .collect(Collectors.toMap(Function.identity(), light -> calculateCoordinates(topLeftCornerDistances, topRightCornerDistances, light)));
+        outer:
+        for (var gridTransformation : GRID_TRANSFORMATIONS) {
+            Integer rowOffset = null;
+            Integer columnOffset = null;
+            for (var coordinates : currentCoordinates.entrySet()) {
+                var offsetCoordinates = lightCoordinates.get(coordinates.getKey());
+                var transformedCoordinates = gridTransformation.apply(coordinates.getValue());
+                var lightRowOffset = offsetCoordinates.getKey() - transformedCoordinates.getKey();
+                var lightColumnOffset = offsetCoordinates.getValue() - transformedCoordinates.getValue();
+                if (rowOffset == null) {
+                    rowOffset = lightRowOffset;
+                    columnOffset = lightColumnOffset;
+                } else if (lightRowOffset != rowOffset || lightColumnOffset != columnOffset) {
+                    continue outer;
+                }
             }
-        });
+            var transformedLightCoordinates = gridTransformation.apply(currentLightCoordinates);
+            return transformedLightCoordinates.getKey() + rowOffset + "," + (transformedLightCoordinates.getValue() + columnOffset);
+        }
 
-        return "44,37";
+        throw new IllegalStateException("No valid coordinates for " + fromLight);
     }
 
-    private static Map<Integer, Integer> calculateDistancesFromLight(Map<Integer, List<Integer>> lightConnections, Collection<Integer> toLights, int fromLight) {
-        List<Integer> open = List.of(fromLight);
+    private static Map<Integer, Integer> calculateDistancesFromLight(Map<Integer, List<Integer>> lightConnections, int fromLight) {
+        var open = List.of(fromLight);
         Map<Integer, Integer> distances = new HashMap<>();
         distances.put(open.get(0), 0);
         for (int distance = 1; !open.isEmpty(); distance++) {
@@ -137,12 +157,19 @@ public class Solution extends PuzzleSolver<Integer, String> {
                     }
                 }
             }
-            if (distances.keySet().containsAll(toLights)) {
-                break;
-            }
             open = nextOpen;
         }
-        distances.keySet().retainAll(toLights);
         return distances;
+    }
+
+    private Map.Entry<Integer, Integer> calculateCoordinates(
+            Map<Integer, Integer> topLeftCornerDistances,
+            Map<Integer, Integer> topRightCornerDistances,
+            int lightId) {
+        var topLeftCornerDistance = topLeftCornerDistances.get(lightId);
+        var topRightCornerDistance = topRightCornerDistances.get(lightId);
+        var offsetRow = (topLeftCornerDistance + topRightCornerDistance) / 2 - 1;
+        var offsetCol = (topLeftCornerDistance - topRightCornerDistance) / 2 - 1;
+        return Map.entry(offsetRow, offsetCol);
     }
 }
