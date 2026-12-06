@@ -16,7 +16,8 @@ public class Solution extends PuzzleSolver<Long, Long> {
 
     @Override
     public List<String> getExampleInput1() {
-        return List.of("57\n" +
+        return List.of(
+                "57\n" +
                 "57\n" +
                 "55\n" +
                 "57\n" +
@@ -36,7 +37,8 @@ public class Solution extends PuzzleSolver<Long, Long> {
                 "76\n" +
                 "43\n" +
                 "43\n" +
-                "76");
+                "76"
+        );
     }
 
     @Override

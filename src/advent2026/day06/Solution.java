@@ -32,13 +32,15 @@ public class Solution extends PuzzleSolver<Integer, String> {
 
     @Override
     public List<String> getExampleInput1() {
-        return List.of("7-8\n" +
+        return List.of(
+                "7-8\n" +
                 "6-9,8\n" +
                 "1-4,6\n" +
                 "5-7,6,2\n" +
                 "9-2,4\n" +
                 "3-1\n" +
-                "8-3");
+                "8-3"
+        );
     }
 
     @Override
