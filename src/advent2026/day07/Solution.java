@@ -16,7 +16,7 @@ import java.util.stream.Stream;
 public class Solution extends PuzzleSolver<String, String> {
     private static final Pattern LOCATION_INSTRUCTIONS_PATTERN = Pattern.compile("(?<location>\\p{Upper}+) is (?<instruction>\\p{Print}+)");
     private static final Pattern AT_PATTERN = Pattern.compile("at (?<x>\\d+),(?<y>\\d+)");
-    private static final Pattern FROM_PATTERN = Pattern.compile("(?<x>\\+?-?\\d+),(?<y>\\+?-?\\d+) from (?<location>\\p{Upper}+)");
+    private static final Pattern FROM_PATTERN = Pattern.compile("(?<x>[+-]?\\d+),(?<y>[+-]?\\d+) from (?<location>\\p{Upper}+)");
     private static final Pattern BETWEEN_PATTERN = Pattern.compile("between (?<location1>\\p{Upper}+) and (?<location2>\\p{Upper}+)");
 
     public static void main(String[] args) {
