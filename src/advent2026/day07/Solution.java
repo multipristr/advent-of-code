@@ -4,9 +4,12 @@ import src.PuzzleSolver;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -57,7 +60,7 @@ public class Solution extends PuzzleSolver<String, String> {
 
     private String solve(Stream<String> lines, String locationToFind) {
         Map<String, Map.Entry<Integer, Integer>> locationCoordinates = new HashMap<>();
-        Map<String, List<Supplier<Optional<Map.Entry<Integer, Integer>>>>> locationInstructions = new HashMap<>();
+        Map<String, List<Function<Set<String>, Optional<Map.Entry<Integer, Integer>>>>> locationInstructions = new HashMap<>();
         lines.map(line -> {
                     var matcher = LOCATION_INSTRUCTIONS_PATTERN.matcher(line);
                     matcher.find();
@@ -76,36 +79,36 @@ public class Solution extends PuzzleSolver<String, String> {
                         var x = Integer.parseInt(fromMatcher.group("x"));
                         var y = Integer.parseInt(fromMatcher.group("y"));
                         var locationName = fromMatcher.group("location");
-                        locationInstructions.computeIfAbsent(location, k -> new ArrayList<>()).add(() ->
-                                findLocationCoordinates(locationInstructions, locationCoordinates, locationName)
+                        locationInstructions.computeIfAbsent(location, k -> new ArrayList<>()).add(visited ->
+                                findLocationCoordinates(locationInstructions, locationCoordinates, visited, locationName)
                                         .map(coordinates -> Map.entry(coordinates.getKey() + x, coordinates.getValue() + y))
                         );
-                        locationInstructions.computeIfAbsent(locationName, k -> new ArrayList<>()).add(() ->
-                                findLocationCoordinates(locationInstructions, locationCoordinates, location)
+                        locationInstructions.computeIfAbsent(locationName, k -> new ArrayList<>()).add(visited ->
+                                findLocationCoordinates(locationInstructions, locationCoordinates, visited, location)
                                         .map(coordinates -> Map.entry(coordinates.getKey() - x, coordinates.getValue() - y))
                         );
                     } else if (betweenMatcher.find()) {
                         var location1Name = betweenMatcher.group("location1");
                         var location2Name = betweenMatcher.group("location2");
-                        locationInstructions.computeIfAbsent(location, k -> new ArrayList<>()).add(() -> findLocationCoordinates(locationInstructions, locationCoordinates, location1Name)
-                                .flatMap(location1Coordinates -> findLocationCoordinates(locationInstructions, locationCoordinates, location2Name)
+                        locationInstructions.computeIfAbsent(location, k -> new ArrayList<>()).add(visited -> findLocationCoordinates(locationInstructions, locationCoordinates, visited, location1Name)
+                                .flatMap(location1Coordinates -> findLocationCoordinates(locationInstructions, locationCoordinates, visited, location2Name)
                                         .map(location2Coordinates -> Map.entry(
                                                 (location1Coordinates.getKey() + location2Coordinates.getKey()) / 2,
                                                 (location1Coordinates.getValue() + location2Coordinates.getValue()) / 2
                                         )))
                         );
-                        locationInstructions.computeIfAbsent(location1Name, k -> new ArrayList<>()).add(() -> findLocationCoordinates(locationInstructions, locationCoordinates, location)
-                                .flatMap(cordinates -> findLocationCoordinates(locationInstructions, locationCoordinates, location2Name)
+                        locationInstructions.computeIfAbsent(location1Name, k -> new ArrayList<>()).add(visited -> findLocationCoordinates(locationInstructions, locationCoordinates, visited, location)
+                                .flatMap(cordinates -> findLocationCoordinates(locationInstructions, locationCoordinates, visited, location2Name)
                                         .map(location2Coordinates -> Map.entry(
                                                 2 * cordinates.getKey() - location2Coordinates.getKey(),
-                                                2 * cordinates.getKey() - location2Coordinates.getKey()
+                                                2 * cordinates.getValue() - location2Coordinates.getValue()
                                         )))
                         );
-                        locationInstructions.computeIfAbsent(location2Name, k -> new ArrayList<>()).add(() -> findLocationCoordinates(locationInstructions, locationCoordinates, location)
-                                .flatMap(cordinates -> findLocationCoordinates(locationInstructions, locationCoordinates, location1Name)
+                        locationInstructions.computeIfAbsent(location2Name, k -> new ArrayList<>()).add(visited -> findLocationCoordinates(locationInstructions, locationCoordinates, visited, location)
+                                .flatMap(cordinates -> findLocationCoordinates(locationInstructions, locationCoordinates, visited, location1Name)
                                         .map(location1Coordinates -> Map.entry(
                                                 2 * cordinates.getKey() - location1Coordinates.getKey(),
-                                                2 * cordinates.getKey() - location1Coordinates.getKey()
+                                                2 * cordinates.getValue() - location1Coordinates.getValue()
                                         )))
                         );
                     } else {
@@ -113,27 +116,36 @@ public class Solution extends PuzzleSolver<String, String> {
                     }
                 });
 
-        var coordinates = findLocationCoordinates(locationInstructions, locationCoordinates, locationToFind).orElseThrow();
+        for (var location : locationInstructions.keySet()) {
+            findLocationCoordinates(locationInstructions, locationCoordinates, new HashSet<>(), location);
+        }
+        var coordinates = findLocationCoordinates(locationInstructions, locationCoordinates, new HashSet<>(), locationToFind).orElseThrow();
         return coordinates.getKey() + "," + coordinates.getValue();
     }
 
     private static Optional<Map.Entry<Integer, Integer>> findLocationCoordinates(
-            Map<String, List<Supplier<Optional<Map.Entry<Integer, Integer>>>>> locationInstructions,
+            Map<String, List<Function<Set<String>, Optional<Map.Entry<Integer, Integer>>>>> locationInstructions,
             Map<String, Map.Entry<Integer, Integer>> locationCoordinates,
+            Set<String> visited,
             String location
     ) {
         var coordinates = locationCoordinates.get(location);
         if (coordinates != null) {
             return Optional.of(coordinates);
         }
+        if (!visited.add(location)) {
+            return Optional.empty();
+        }
 
         for (var instruction : locationInstructions.get(location)) {
-            var instructionCoordinates = instruction.get();
+            var instructionCoordinates = instruction.apply(visited);
             if (instructionCoordinates.isPresent()) {
                 locationCoordinates.put(location, instructionCoordinates.get());
+                visited.remove(location);
                 return instructionCoordinates;
             }
         }
+        visited.remove(location);
         return Optional.empty();
     }
 }
