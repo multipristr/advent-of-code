@@ -7,12 +7,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public class Solution extends PuzzleSolver<String, String> {
-    private static final Pattern LOCATION_INSTRUCTIONS_PATTERN = Pattern.compile("(?<location>\\p{Upper}+) is (?<instructions>\\p{Print}+)");
+    private static final Pattern LOCATION_INSTRUCTIONS_PATTERN = Pattern.compile("(?<location>\\p{Upper}+) is (?<instruction>\\p{Print}+)");
     private static final Pattern AT_PATTERN = Pattern.compile("at (?<x>\\d+),(?<y>\\d+)");
     private static final Pattern FROM_PATTERN = Pattern.compile("(?<x>\\+?-?\\d+),(?<y>\\+?-?\\d+) from (?<location>\\p{Upper}+)");
     private static final Pattern BETWEEN_PATTERN = Pattern.compile("between (?<location1>\\p{Upper}+) and (?<location2>\\p{Upper}+)");
@@ -47,75 +47,17 @@ public class Solution extends PuzzleSolver<String, String> {
 
     @Override
     public String solvePartOne(Stream<String> lines) {
-        var locationInstructions = lines.map(line -> {
-                    var matcher = LOCATION_INSTRUCTIONS_PATTERN.matcher(line);
-                    matcher.find();
-                    return matcher;
-                })
-                .collect(Collectors.groupingBy(
-                        matcher -> matcher.group("location"),
-                        Collectors.mapping(matcher -> matcher.group("instructions"), Collectors.toList())
-                ));
-
-        Map<String, Map.Entry<Integer, Integer>> locationCoordinates = new HashMap<>();
-        var shovelCoordinates = findLocationCoordinates(locationInstructions, locationCoordinates, "SHOVEL").orElseThrow();
-        return shovelCoordinates.getKey() + "," + shovelCoordinates.getValue();
-    }
-
-    private static Optional<Map.Entry<Integer, Integer>> findLocationCoordinates(
-            Map<String, List<String>> locationInstructions,
-            Map<String, Map.Entry<Integer, Integer>> locationCoordinates,
-            String location
-    ) {
-        var coordinates = locationCoordinates.get(location);
-
-        if (coordinates == null) {
-            for (var instructions : locationInstructions.get(location)) {
-                var atMatcher = AT_PATTERN.matcher(instructions);
-                var fromMatcher = FROM_PATTERN.matcher(instructions);
-                var betweenMatcher = BETWEEN_PATTERN.matcher(instructions);
-                if (atMatcher.find()) {
-                    coordinates = Map.entry(Integer.parseInt(atMatcher.group("x")), Integer.parseInt(atMatcher.group("y")));
-                } else if (fromMatcher.find()) {
-                    var x = Integer.parseInt(fromMatcher.group("x"));
-                    var y = Integer.parseInt(fromMatcher.group("y"));
-                    var fromCoordinates = findLocationCoordinates(locationInstructions, locationCoordinates, fromMatcher.group("location"));
-                    if (fromCoordinates.isEmpty()) {
-                        continue;
-                    }
-                    coordinates = Map.entry(fromCoordinates.get().getKey() + x, fromCoordinates.get().getValue() + y);
-                } else if (betweenMatcher.find()) {
-                    var location1 = findLocationCoordinates(locationInstructions, locationCoordinates, betweenMatcher.group("location1"));
-                    if (location1.isEmpty()) {
-                        continue;
-                    }
-                    var location2 = findLocationCoordinates(locationInstructions, locationCoordinates, betweenMatcher.group("location2"));
-                    if (location2.isEmpty()) {
-                        continue;
-                    }
-                    coordinates = Map.entry(
-                            (location1.get().getKey() + location2.get().getKey()) / 2,
-                            (location1.get().getValue() + location2.get().getValue()) / 2
-                    );
-                } else {
-                    throw new IllegalArgumentException("Invalid instruction: " + instructions);
-                }
-                if (coordinates != null) {
-                    break;
-                }
-            }
-            if (coordinates == null) {
-                return Optional.empty();
-            }
-            locationCoordinates.put(location, coordinates);
-        }
-
-        return Optional.of(coordinates);
+        return solve(lines, "SHOVEL");
     }
 
     @Override
     public String solvePartTwo(Stream<String> lines) {
-        Map<String, List<String>> locationInstructions = new HashMap<>();
+        return solve(lines, "X");
+    }
+
+    private String solve(Stream<String> lines, String locationToFind) {
+        Map<String, Map.Entry<Integer, Integer>> locationCoordinates = new HashMap<>();
+        Map<String, List<Supplier<Optional<Map.Entry<Integer, Integer>>>>> locationInstructions = new HashMap<>();
         lines.map(line -> {
                     var matcher = LOCATION_INSTRUCTIONS_PATTERN.matcher(line);
                     matcher.find();
@@ -123,25 +65,75 @@ public class Solution extends PuzzleSolver<String, String> {
                 })
                 .forEach(matcher -> {
                     var location = matcher.group("location");
-                    var instructions = matcher.group("instructions");
-                    locationInstructions.computeIfAbsent(location, k -> new ArrayList<>()).add(instructions);
+                    var instruction = matcher.group("instruction");
 
-                    var fromMatcher = FROM_PATTERN.matcher(instructions);
-                    var betweenMatcher = BETWEEN_PATTERN.matcher(instructions);
-                    if (fromMatcher.find()) {
+                    var atMatcher = AT_PATTERN.matcher(instruction);
+                    var fromMatcher = FROM_PATTERN.matcher(instruction);
+                    var betweenMatcher = BETWEEN_PATTERN.matcher(instruction);
+                    if (atMatcher.find()) {
+                        locationCoordinates.put(location, Map.entry(Integer.parseInt(atMatcher.group("x")), Integer.parseInt(atMatcher.group("y"))));
+                    } else if (fromMatcher.find()) {
                         var x = Integer.parseInt(fromMatcher.group("x"));
                         var y = Integer.parseInt(fromMatcher.group("y"));
                         var locationName = fromMatcher.group("location");
-                        var additionalInstruction = -x + "," + -y + " from " + location;
-                        locationInstructions.computeIfAbsent(locationName, k -> new ArrayList<>()).add(additionalInstruction);
+                        locationInstructions.computeIfAbsent(location, k -> new ArrayList<>()).add(() ->
+                                findLocationCoordinates(locationInstructions, locationCoordinates, locationName)
+                                        .map(coordinates -> Map.entry(coordinates.getKey() + x, coordinates.getValue() + y))
+                        );
+                        locationInstructions.computeIfAbsent(locationName, k -> new ArrayList<>()).add(() ->
+                                findLocationCoordinates(locationInstructions, locationCoordinates, location)
+                                        .map(coordinates -> Map.entry(coordinates.getKey() - x, coordinates.getValue() - y))
+                        );
                     } else if (betweenMatcher.find()) {
                         var location1Name = betweenMatcher.group("location1");
                         var location2Name = betweenMatcher.group("location2");
+                        locationInstructions.computeIfAbsent(location, k -> new ArrayList<>()).add(() -> findLocationCoordinates(locationInstructions, locationCoordinates, location1Name)
+                                .flatMap(location1Coordinates -> findLocationCoordinates(locationInstructions, locationCoordinates, location2Name)
+                                        .map(location2Coordinates -> Map.entry(
+                                                (location1Coordinates.getKey() + location2Coordinates.getKey()) / 2,
+                                                (location1Coordinates.getValue() + location2Coordinates.getValue()) / 2
+                                        )))
+                        );
+                        locationInstructions.computeIfAbsent(location1Name, k -> new ArrayList<>()).add(() -> findLocationCoordinates(locationInstructions, locationCoordinates, location)
+                                .flatMap(cordinates -> findLocationCoordinates(locationInstructions, locationCoordinates, location2Name)
+                                        .map(location2Coordinates -> Map.entry(
+                                                2 * cordinates.getKey() - location2Coordinates.getKey(),
+                                                2 * cordinates.getKey() - location2Coordinates.getKey()
+                                        )))
+                        );
+                        locationInstructions.computeIfAbsent(location2Name, k -> new ArrayList<>()).add(() -> findLocationCoordinates(locationInstructions, locationCoordinates, location)
+                                .flatMap(cordinates -> findLocationCoordinates(locationInstructions, locationCoordinates, location1Name)
+                                        .map(location1Coordinates -> Map.entry(
+                                                2 * cordinates.getKey() - location1Coordinates.getKey(),
+                                                2 * cordinates.getKey() - location1Coordinates.getKey()
+                                        )))
+                        );
+                    } else {
+                        throw new IllegalArgumentException("Invalid instruction: " + instruction);
                     }
                 });
 
-        Map<String, Map.Entry<Integer, Integer>> locationCoordinates = new HashMap<>();
-        var xCoordinates = findLocationCoordinates(locationInstructions, locationCoordinates, "X").orElseThrow();
-        return xCoordinates.getKey() + "," + xCoordinates.getValue();
+        var coordinates = findLocationCoordinates(locationInstructions, locationCoordinates, locationToFind).orElseThrow();
+        return coordinates.getKey() + "," + coordinates.getValue();
+    }
+
+    private static Optional<Map.Entry<Integer, Integer>> findLocationCoordinates(
+            Map<String, List<Supplier<Optional<Map.Entry<Integer, Integer>>>>> locationInstructions,
+            Map<String, Map.Entry<Integer, Integer>> locationCoordinates,
+            String location
+    ) {
+        var coordinates = locationCoordinates.get(location);
+        if (coordinates != null) {
+            return Optional.of(coordinates);
+        }
+
+        for (var instruction : locationInstructions.get(location)) {
+            var instructionCoordinates = instruction.get();
+            if (instructionCoordinates.isPresent()) {
+                locationCoordinates.put(location, instructionCoordinates.get());
+                return instructionCoordinates;
+            }
+        }
+        return Optional.empty();
     }
 }
