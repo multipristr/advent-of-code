@@ -10,7 +10,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -44,8 +43,17 @@ public class Solution extends PuzzleSolver<String, String> {
     }
 
     @Override
+    public List<String> getExampleInput2() {
+        return List.of(
+                "A is at 0,0\n" +
+                        "A is between SHOVEL and X\n" +
+                        "SHOVEL is 10,10 from X"
+        );
+    }
+
+    @Override
     public List<String> getExampleOutput2() {
-        return List.of("X");
+        return List.of("-10,-10");
     }
 
     @Override
@@ -98,17 +106,17 @@ public class Solution extends PuzzleSolver<String, String> {
                                         )))
                         );
                         locationInstructions.computeIfAbsent(location1Name, k -> new ArrayList<>()).add(visited -> findLocationCoordinates(locationInstructions, locationCoordinates, visited, location)
-                                .flatMap(cordinates -> findLocationCoordinates(locationInstructions, locationCoordinates, visited, location2Name)
+                                .flatMap(coordinates -> findLocationCoordinates(locationInstructions, locationCoordinates, visited, location2Name)
                                         .map(location2Coordinates -> Map.entry(
-                                                2 * cordinates.getKey() - location2Coordinates.getKey(),
-                                                2 * cordinates.getValue() - location2Coordinates.getValue()
+                                                2 * coordinates.getKey() - location2Coordinates.getKey(),
+                                                2 * coordinates.getValue() - location2Coordinates.getValue()
                                         )))
                         );
                         locationInstructions.computeIfAbsent(location2Name, k -> new ArrayList<>()).add(visited -> findLocationCoordinates(locationInstructions, locationCoordinates, visited, location)
-                                .flatMap(cordinates -> findLocationCoordinates(locationInstructions, locationCoordinates, visited, location1Name)
+                                .flatMap(coordinates -> findLocationCoordinates(locationInstructions, locationCoordinates, visited, location1Name)
                                         .map(location1Coordinates -> Map.entry(
-                                                2 * cordinates.getKey() - location1Coordinates.getKey(),
-                                                2 * cordinates.getValue() - location1Coordinates.getValue()
+                                                2 * coordinates.getKey() - location1Coordinates.getKey(),
+                                                2 * coordinates.getValue() - location1Coordinates.getValue()
                                         )))
                         );
                     } else {
@@ -116,10 +124,8 @@ public class Solution extends PuzzleSolver<String, String> {
                     }
                 });
 
-        for (var location : locationInstructions.keySet()) {
-            findLocationCoordinates(locationInstructions, locationCoordinates, new HashSet<>(), location);
-        }
-        var coordinates = findLocationCoordinates(locationInstructions, locationCoordinates, new HashSet<>(), locationToFind).orElseThrow();
+        var coordinates = findLocationCoordinates(locationInstructions, locationCoordinates, new HashSet<>(), locationToFind)
+                .orElseThrow(() -> new IllegalStateException(locationToFind + " coordinates not found"));
         return coordinates.getKey() + "," + coordinates.getValue();
     }
 
