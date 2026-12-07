@@ -46,8 +46,8 @@ public class Solution extends PuzzleSolver<String, String> {
     public List<String> getExampleInput2() {
         return List.of(
                 "A is at 0,0\n" +
-                        "A is between SHOVEL and X\n" +
-                        "SHOVEL is 10,10 from X"
+                "A is between SHOVEL and X\n" +
+                "SHOVEL is 10,10 from X"
         );
     }
 
