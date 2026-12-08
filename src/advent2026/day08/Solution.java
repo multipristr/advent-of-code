@@ -39,6 +39,15 @@ public class Solution extends PuzzleSolver<String, String> {
 
     @Override
     public String solvePartOne(Stream<String> lines) {
+        return solve(lines, 0);
+    }
+
+    @Override
+    public String solvePartTwo(Stream<String> lines) {
+        return solve(lines, 100000000000000L);
+    }
+
+    private String solve(Stream<String> lines, long passwordStartOffset) {
         var matcher = SEED_PARAMETERS_PATTERN.matcher(lines.collect(Collectors.joining()));
         matcher.find();
         var seed = matcher.group("seed");
@@ -50,22 +59,14 @@ public class Solution extends PuzzleSolver<String, String> {
         for (; end < seed.length(); end++) {
             extendedSeed[end] = seed.charAt(end);
         }
-        outer:
         for (int step = 1; ; step++) {
             for (int nLetters = 0; nLetters < step; nLetters++) {
                 var start = 2 * step - 2 - nLetters;
                 extendedSeed[end++] = extendedSeed[start];
                 if (end >= extendedSeed.length) {
-                    break outer;
+                    return new String(extendedSeed, passwordStart, passwordLength);
                 }
             }
         }
-
-        return new String(extendedSeed, passwordStart, passwordLength);
-    }
-
-    @Override
-    public String solvePartTwo(Stream<String> lines) {
-        throw new UnsupportedOperationException("Not yet implemented");
     }
 }
