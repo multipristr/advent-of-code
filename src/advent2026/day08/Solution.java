@@ -51,15 +51,15 @@ public class Solution extends PuzzleSolver<String, String> {
         var matcher = SEED_PARAMETERS_PATTERN.matcher(lines.collect(Collectors.joining()));
         matcher.find();
         var seed = matcher.group("seed");
-        var passwordStart = Integer.parseUnsignedInt(matcher.group("passwordStart")) + passwordStartOffset;
-        var passwordLength = Integer.parseUnsignedInt(matcher.group("passwordLength"));
+        long passwordStart = Integer.parseInt(matcher.group("passwordStart")) + passwordStartOffset;
+        int passwordLength = Integer.parseInt(matcher.group("passwordLength"));
 
-        var requiredLength = passwordLength + passwordStart;
+        long requiredLength = passwordLength + passwordStart;
         var extendedSeed = new StringBuilder(seed);
         long extendedLength = extendedSeed.length();
         for (int step = 1; ; step++) {
             var copyLetters = extendedSeed.substring(0, step);
-            extendedSeed.delete(0, 1).append(new StringBuilder(copyLetters).reverse());
+            extendedSeed.deleteCharAt(0).append(new StringBuilder(copyLetters).reverse());
             extendedLength += copyLetters.length();
             if (extendedLength >= requiredLength) {
                 int to = Math.toIntExact(extendedSeed.length() + requiredLength - extendedLength - 1);
