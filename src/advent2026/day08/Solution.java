@@ -2,14 +2,7 @@ package src.advent2026.day08;
 
 import src.PuzzleSolver;
 
-import java.io.IOException;
-import java.nio.ByteBuffer;
-import java.nio.channels.FileChannel;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Paths;
-import java.nio.file.StandardOpenOption;
 import java.util.List;
-import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -45,16 +38,16 @@ public class Solution extends PuzzleSolver<String, String> {
     }
 
     @Override
-    public String solvePartOne(Stream<String> lines) throws IOException {
+    public String solvePartOne(Stream<String> lines) {
         return solve(lines, 0);
     }
 
     @Override
-    public String solvePartTwo(Stream<String> lines) throws IOException {
+    public String solvePartTwo(Stream<String> lines) {
         return solve(lines, 100_000_000_000_000L);
     }
 
-    private String solve(Stream<String> lines, long passwordStartOffset) throws IOException {
+    private String solve(Stream<String> lines, long passwordStartOffset) {
         var matcher = SEED_PARAMETERS_PATTERN.matcher(lines.collect(Collectors.joining()));
         matcher.find();
         var seed = matcher.group("seed");
@@ -62,54 +55,16 @@ public class Solution extends PuzzleSolver<String, String> {
         int passwordLength = Integer.parseInt(matcher.group("passwordLength"));
 
         long requiredLength = passwordLength + passwordStart;
-        try (FileChannel channel = FileChannel.open(
-                Paths.get("password-" + System.currentTimeMillis() + "-" + Thread.currentThread().getId() + ".txt").toAbsolutePath(),
-                StandardOpenOption.READ,
-                StandardOpenOption.WRITE,
-                StandardOpenOption.CREATE
-        )) {
-            channel.write(ByteBuffer.wrap(seed.getBytes(StandardCharsets.US_ASCII)));
-            for (int step = 1; ; step++) {
-                var password = writeAndRead(channel, requiredLength, passwordLength, step);
-                if (password.isPresent()) {
-                    return password.get();
-                }
+        var extendedSeed = new StringBuilder(seed);
+        long extendedLength = extendedSeed.length();
+        for (int step = 1; ; step++) {
+            var copyLetters = extendedSeed.substring(0, step);
+            extendedSeed.deleteCharAt(0).append(new StringBuilder(copyLetters).reverse());
+            extendedLength += copyLetters.length();
+            if (extendedLength >= requiredLength) {
+                int to = Math.toIntExact(extendedSeed.length() + requiredLength - extendedLength - 1);
+                return extendedSeed.substring(to - passwordLength, to);
             }
-        }
-    }
-
-    private Optional<String> writeAndRead(FileChannel channel, long requiredLength, int passwordLength, int step) throws IOException {
-        var startOffset = step - 1;
-
-        // 1. Get first N letters from the string
-        ByteBuffer frontBuffer = ByteBuffer.allocate(step);
-        channel.read(frontBuffer, startOffset);
-        byte[] firstNBytes = frontBuffer.array();
-
-        // 3. Reverse the previously read N letters and add them to the end
-        reverseArray(firstNBytes);
-        ByteBuffer appendBuffer = ByteBuffer.wrap(firstNBytes);
-        channel.write(appendBuffer, channel.size());
-
-        // 4. If the string is at least S + L long, return the part from S to S + L
-        if (channel.size() % 1_000_000 == 0) {
-            System.out.println(channel.size());
-        }
-        if (channel.size() >= requiredLength) {
-            ByteBuffer sliceBuffer = ByteBuffer.allocate(passwordLength);
-            channel.read(sliceBuffer, requiredLength - passwordLength - 1);
-            return Optional.of(new String(sliceBuffer.array(), StandardCharsets.US_ASCII));
-        }
-        return Optional.empty();
-    }
-
-    private void reverseArray(byte[] array) {
-        int left = 0;
-        int right = array.length - 1;
-        while (left < right) {
-            byte temp = array[left];
-            array[left++] = array[right];
-            array[right--] = temp;
         }
     }
 }
