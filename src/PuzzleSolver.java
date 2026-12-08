@@ -135,7 +135,7 @@ public abstract class PuzzleSolver<O1, O2> {
                         return red(getText()) + " `" + red(output) + "` ❌ " + duration.toMillis() + " ms | Got `" + solution + "`";
                     }
                 }
-            } catch (Exception e) {
+            } catch (Throwable e) {
                 e.printStackTrace();
                 return (output != null ? red(getText()) + " `" + red(output) + "` ❌ " : red(getText()) + " ❌ ") + e;
             }

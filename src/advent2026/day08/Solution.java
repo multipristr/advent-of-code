@@ -44,28 +44,26 @@ public class Solution extends PuzzleSolver<String, String> {
 
     @Override
     public String solvePartTwo(Stream<String> lines) {
-        return solve(lines, 100000000000000L);
+        return solve(lines, 100_000_000_000_000L);
     }
 
     private String solve(Stream<String> lines, long passwordStartOffset) {
         var matcher = SEED_PARAMETERS_PATTERN.matcher(lines.collect(Collectors.joining()));
         matcher.find();
         var seed = matcher.group("seed");
-        var passwordStart = Integer.parseUnsignedInt(matcher.group("passwordStart")) - 1;
+        var passwordStart = Integer.parseUnsignedInt(matcher.group("passwordStart")) + passwordStartOffset;
         var passwordLength = Integer.parseUnsignedInt(matcher.group("passwordLength"));
 
-        var extendedSeed = new char[passwordStart + passwordLength];
-        var end = 0;
-        for (; end < seed.length(); end++) {
-            extendedSeed[end] = seed.charAt(end);
-        }
+        var requiredLength = passwordLength + passwordStart;
+        var extendedSeed = new StringBuilder(seed);
+        long extendedLength = extendedSeed.length();
         for (int step = 1; ; step++) {
-            for (int nLetters = 0; nLetters < step; nLetters++) {
-                var start = 2 * step - 2 - nLetters;
-                extendedSeed[end++] = extendedSeed[start];
-                if (end >= extendedSeed.length) {
-                    return new String(extendedSeed, passwordStart, passwordLength);
-                }
+            var copyLetters = extendedSeed.substring(0, step);
+            extendedSeed.delete(0, 1).append(new StringBuilder(copyLetters).reverse());
+            extendedLength += copyLetters.length();
+            if (extendedLength >= requiredLength) {
+                int to = Math.toIntExact(extendedSeed.length() + requiredLength - extendedLength - 1);
+                return extendedSeed.substring(to - passwordLength, to);
             }
         }
     }
