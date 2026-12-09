@@ -22,7 +22,7 @@ public class Solution extends PuzzleSolver<Long, Long> {
                 "F...F.\n" +
                 "L..7..\n" +
                 "......\n" +
-                "...#.."/*
+                "...#.."
                 , 
                 "F-7\n" +
                 "|#|\n" +
@@ -37,18 +37,41 @@ public class Solution extends PuzzleSolver<Long, Long> {
                 "..7#L..|..\n" +
                 "|.........\n" +
                 "..||..-.-.\n" +
-                ".........." */
+                ".........."
         );
     }
 
     @Override
     public List<Long> getExampleOutput1() {
-        return List.of(290521L/*, 50104L, 1853455L*/);
+        return List.of(290521L, 50104L, 1853455L);
+    }
+
+    @Override
+    public List<String> getExampleInput2() {
+        return List.of(
+                "...#..\n" +
+                "......\n" +
+                "F...F.\n" +
+                "L..7..\n" +
+                "......\n" +
+                "...#.."
+                ,
+                "..........\n" +
+                ".|.F..|...\n" +
+                "..|....-..\n" +
+                "...L.F-..J\n" +
+                "L...#...-.\n" +
+                ".....-...|\n" +
+                "..7#L..|..\n" +
+                "|.........\n" +
+                "..||..-.-.\n" +
+                ".........."
+        );
     }
 
     @Override
     public List<Long> getExampleOutput2() {
-        return List.of();
+        return List.of(662985L, 2663193L);
     }
 
     private static int calculatePositionFactor(int topDistance, int leftDistance) {
@@ -88,6 +111,11 @@ public class Solution extends PuzzleSolver<Long, Long> {
         return printTime;
     }
 
+    @Override
+    public Long solvePartTwo(Stream<String> lines) {
+        throw new UnsupportedOperationException("Not yet implemented");
+    }
+
     private static EnumSet<Trace> findAllPossibleTraces(Trace[][] mainboard, Trace[] mainboardRow, int row, int column) {
         var left = getTraceAtRow(mainboardRow, column - 1);
         var allPossibleTraces = EnumSet.copyOf(left.rightConnections);
@@ -110,11 +138,6 @@ public class Solution extends PuzzleSolver<Long, Long> {
 
     private static Trace getTraceAtRow(Trace[] mainboardRow, int column) {
         return column < 0 || column >= mainboardRow.length ? Trace.HASH : mainboardRow[column];
-    }
-
-    @Override
-    public Long solvePartTwo(Stream<String> lines) {
-        throw new UnsupportedOperationException("Not yet implemented");
     }
 
     private enum Trace {
@@ -163,9 +186,9 @@ public class Solution extends PuzzleSolver<Long, Long> {
             J.setConnections(left, up, notDown, notRight);
         }
 
-        private void setConnections(EnumSet<Trace> upConnections, EnumSet<Trace> leftConnections, EnumSet<Trace> downConnections, EnumSet<Trace> rightConnections) {
-            this.upConnections = upConnections;
+        private void setConnections(EnumSet<Trace> leftConnections, EnumSet<Trace> upConnections, EnumSet<Trace> downConnections, EnumSet<Trace> rightConnections) {
             this.leftConnections = leftConnections;
+            this.upConnections = upConnections;
             this.downConnections = downConnections;
             this.rightConnections = rightConnections;
         }
