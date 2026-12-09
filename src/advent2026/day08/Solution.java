@@ -51,20 +51,30 @@ public class Solution extends PuzzleSolver<String, String> {
         var matcher = SEED_PARAMETERS_PATTERN.matcher(lines.collect(Collectors.joining()));
         matcher.find();
         var seed = matcher.group("seed");
-        long passwordStart = Integer.parseInt(matcher.group("passwordStart")) + passwordStartOffset;
+        long passwordStart = Integer.parseInt(matcher.group("passwordStart")) + passwordStartOffset - 1; // -1 because index
         int passwordLength = Integer.parseInt(matcher.group("passwordLength"));
 
-        long requiredLength = passwordLength + passwordStart;
-        var extendedSeed = new StringBuilder(seed);
-        long extendedLength = extendedSeed.length();
-        for (int step = 1; ; step++) {
-            var copyLetters = extendedSeed.substring(0, step);
-            extendedSeed.deleteCharAt(0).append(new StringBuilder(copyLetters).reverse());
-            extendedLength += copyLetters.length();
-            if (extendedLength >= requiredLength) {
-                int to = Math.toIntExact(extendedSeed.length() + requiredLength - extendedLength - 1);
-                return extendedSeed.substring(to - passwordLength, to);
-            }
+        StringBuilder password = new StringBuilder(passwordLength);
+        for (int passwordLetter = 0; passwordLetter < passwordLength; passwordLetter++) {
+            password.append(computePasswordLetter(seed, passwordStart + passwordLetter));
         }
+        return password.toString();
+    }
+
+    private char computePasswordLetter(String seed, long letterPosition) {
+        while (letterPosition >= seed.length()) {
+            long length = seed.length();
+            long lastStep = 0;
+            while (length <= letterPosition) { // = because length is index + 1
+                ++lastStep;
+                length += lastStep;
+            }
+
+            var preStepLength = length - lastStep;
+            var stepPosition = letterPosition - preStepLength;
+            var preReversePosition = lastStep - stepPosition - 1; // index so -1
+            letterPosition = (lastStep - 1) + preReversePosition;
+        }
+        return seed.charAt((int) letterPosition);
     }
 }
