@@ -71,7 +71,7 @@ public class Solution extends PuzzleSolver<Long, Long> {
             newPrintTime = 0;
             for (int row = 0; row < mainboard.length; row++) {
                 var mainboardRow = mainboard[row];
-                for (int column = 0; column < mainboard.length; column++) {
+                for (int column = 0; column < mainboardRow.length; column++) {
                     var trace = mainboardRow[column];
                     if (trace == Trace.DOT) {
                         var allPossibleTraces = findAllPossibleTraces(mainboard, mainboardRow, row, column);
@@ -138,20 +138,29 @@ public class Solution extends PuzzleSolver<Long, Long> {
         }
 
         static {
-            EnumSet<Trace> left = EnumSet.of(Trace.DASH, Trace.F, Trace.L);
-            EnumSet<Trace> up = EnumSet.of(Trace.PIPE, Trace.F, Trace.SEVEN);
-            EnumSet<Trace> down = EnumSet.of(Trace.PIPE, Trace.J, Trace.L);
-            EnumSet<Trace> right = EnumSet.of(Trace.DASH, Trace.J, Trace.SEVEN);
-            EnumSet<Trace> all = Stream.of(up, down, left, right).flatMap(Collection::stream).collect(Collectors.toCollection(() -> EnumSet.noneOf(Trace.class)));
+            var left = EnumSet.of(Trace.DASH, Trace.F, Trace.L);
+            var up = EnumSet.of(Trace.PIPE, Trace.F, Trace.SEVEN);
+            var down = EnumSet.of(Trace.PIPE, Trace.J, Trace.L);
+            var right = EnumSet.of(Trace.DASH, Trace.J, Trace.SEVEN);
+            var all = Stream.of(up, down, left, right).flatMap(Collection::stream).collect(Collectors.toCollection(() -> EnumSet.noneOf(Trace.class)));
+
+            var notLeft = EnumSet.copyOf(all);
+            notLeft.removeAll(left);
+            var notUp = EnumSet.copyOf(all);
+            notUp.removeAll(up);
+            var notDown = EnumSet.copyOf(all);
+            notDown.removeAll(down);
+            var notRight = EnumSet.copyOf(all);
+            notRight.removeAll(right);
 
             DOT.setConnections(all, all, all, all);
-            PIPE.setConnections(EnumSet.noneOf(Trace.class), up, down, EnumSet.noneOf(Trace.class));
-            HASH.setConnections(EnumSet.noneOf(Trace.class), EnumSet.noneOf(Trace.class), EnumSet.noneOf(Trace.class), EnumSet.noneOf(Trace.class));
-            DASH.setConnections(left, EnumSet.noneOf(Trace.class), EnumSet.noneOf(Trace.class), right);
-            F.setConnections(EnumSet.noneOf(Trace.class), EnumSet.noneOf(Trace.class), down, right);
-            SEVEN.setConnections(left, EnumSet.noneOf(Trace.class), down, EnumSet.noneOf(Trace.class));
-            L.setConnections(EnumSet.noneOf(Trace.class), up, EnumSet.noneOf(Trace.class), right);
-            J.setConnections(left, up, EnumSet.noneOf(Trace.class), EnumSet.noneOf(Trace.class));
+            PIPE.setConnections(notLeft, up, down, notRight);
+            HASH.setConnections(notLeft, notUp, notDown, notRight);
+            DASH.setConnections(left, notUp, notDown, right);
+            F.setConnections(notLeft, notUp, down, right);
+            SEVEN.setConnections(left, notUp, down, notRight);
+            L.setConnections(notLeft, up, notDown, right);
+            J.setConnections(left, up, notDown, notRight);
         }
 
         private void setConnections(EnumSet<Trace> upConnections, EnumSet<Trace> leftConnections, EnumSet<Trace> downConnections, EnumSet<Trace> rightConnections) {
