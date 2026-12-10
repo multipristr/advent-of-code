@@ -82,10 +82,14 @@ public class Solution extends PuzzleSolver<Long, Long> {
         return trace.basePrintTime * calculatePositionFactor(topDistance, leftDistance);
     }
 
+    private static Trace[][] parseMainboard(Stream<String> lines) {
+        return lines.map(line -> line.chars().mapToObj(trace -> Trace.valueOf((char) trace)).toArray(Trace[]::new))
+                .toArray(Trace[][]::new);
+    }
+
     @Override
     public Long solvePartOne(Stream<String> lines) {
-        var mainboard = lines.map(line -> line.chars().mapToObj(trace -> Trace.valueOf((char) trace)).toArray(Trace[]::new))
-                .toArray(Trace[][]::new);
+        var mainboard = parseMainboard(lines);
 
         long printTime = -1;
         long newPrintTime = 0;
@@ -113,6 +117,8 @@ public class Solution extends PuzzleSolver<Long, Long> {
 
     @Override
     public Long solvePartTwo(Stream<String> lines) {
+        var mainboard = parseMainboard(lines);
+
         throw new UnsupportedOperationException("Not yet implemented");
     }
 

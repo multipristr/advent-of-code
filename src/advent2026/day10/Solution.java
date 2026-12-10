@@ -2,7 +2,7 @@ package src.advent2026.day10;
 
 import src.PuzzleSolver;
 
-import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -87,31 +87,50 @@ public class Solution extends PuzzleSolver<Long, Long> {
 
     @Override
     public Long solvePartOne(Stream<String> lines) {
-        return Arrays.stream(lines.collect(Collectors.joining("\n")).split("\\R{2}"))
-                .map(regionString -> Arrays.stream(regionString.split("\\R")).map(String::toCharArray).toArray(char[][]::new))
-                .mapToLong(this::calculateFewestRegionInstructions)
-                .reduce(1L, (a, b) -> a * b);
+        return solve(lines, this::calculateFewestRegionInstructions);
     }
 
     @Override
     public Long solvePartTwo(Stream<String> lines) {
+        return solve(lines, this::calculateFewestRegionBroadcastInstructions);
+    }
+
+    private long solve(Stream<String> lines, InstructionCalculator instructionCalculator) {
+        return Arrays.stream(lines.collect(Collectors.joining("\n")).split("\\R{2}"))
+                .mapToLong(regionString -> {
+                    var regionLines = regionString.split("\\R");
+                    var region = new char[regionLines.length][];
+                    List<Map.Entry<Integer, Integer>> robotPositions = new ArrayList<>();
+                    List<Map.Entry<Integer, Integer>> shelterPositions = new ArrayList<>();
+                    for (int row = 0; row < regionLines.length; row++) {
+                        var regionRow = regionLines[row].toCharArray();
+                        region[row] = regionRow;
+                        for (int column = 0; column < regionRow.length; column++) {
+                            var letter = regionRow[column];
+                            if (letter == '@') {
+                                robotPositions.add(Map.entry(row, column));
+                            } else if (letter == 'S') {
+                                shelterPositions.add(Map.entry(row, column));
+                            }
+                        }
+                    }
+                    return instructionCalculator.calculateFewestInstruction(region, robotPositions, shelterPositions);
+                })
+                .reduce(1L, (a, b) -> a * b);
+    }
+
+    private long calculateFewestRegionBroadcastInstructions(char[][] region, List<Map.Entry<Integer, Integer>> robotPositions, List<Map.Entry<Integer, Integer>> shelterPositions) {
         throw new UnsupportedOperationException("Not yet implemented");
     }
 
-    private long calculateFewestRegionInstructions(char[][] region) {
-        Queue<Map.Entry<Integer, Integer>> robotPositions = new ArrayDeque<>();
+    private long calculateFewestRegionInstructions(char[][] region, List<Map.Entry<Integer, Integer>> robotPositions, List<Map.Entry<Integer, Integer>> shelterPositions) {
+        var shelters = shelterPositions.iterator();
         long instructions = 0;
-        for (int row = 0; row < region.length; row++) {
-            var regionRow = region[row];
-            for (int column = 0; column < regionRow.length; column++) {
-                var letter = regionRow[column];
-                if (letter == '@') {
-                    robotPositions.add(Map.entry(row, column));
-                } else if (letter == 'S') {
-                    var robotPosition = robotPositions.poll();
-                    instructions += calculateFewestRobotInstructions(region, robotPosition.getKey(), robotPosition.getValue(), row, column);
-                }
-            }
+        for (var robotPosition : robotPositions) {
+            var shelterPosition = shelters.next();
+            instructions += calculateFewestRobotInstructions(region,
+                    robotPosition.getKey(), robotPosition.getValue(),
+                    shelterPosition.getKey(), shelterPosition.getValue());
         }
         return instructions;
     }
@@ -189,5 +208,10 @@ public class Solution extends PuzzleSolver<Long, Long> {
         public int hashCode() {
             return Objects.hash(row, column, instructions);
         }
+    }
+
+    @FunctionalInterface
+    private interface InstructionCalculator {
+        long calculateFewestInstruction(char[][] region, List<Map.Entry<Integer, Integer>> robotPositions, List<Map.Entry<Integer, Integer>> shelterPositions);
     }
 }
