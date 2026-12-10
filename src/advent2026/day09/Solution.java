@@ -2,9 +2,11 @@ package src.advent2026.day09;
 
 import src.PuzzleSolver;
 
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.OptionalLong;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -90,7 +92,10 @@ public class Solution extends PuzzleSolver<Long, Long> {
     @Override
     public Long solvePartOne(Stream<String> lines) {
         var mainboard = parseMainboard(lines);
+        return computeSinglePossibilityTraces(mainboard);
+    }
 
+    private long computeSinglePossibilityTraces(Trace[][] mainboard) {
         long printTime = -1;
         long newPrintTime = 0;
         while (printTime != newPrintTime) {
@@ -118,8 +123,35 @@ public class Solution extends PuzzleSolver<Long, Long> {
     @Override
     public Long solvePartTwo(Stream<String> lines) {
         var mainboard = parseMainboard(lines);
+        var initialPrintTime = computeSinglePossibilityTraces(mainboard);
+        return initialPrintTime + tryTrace(mainboard, 0, 0)
+                .orElseThrow(() -> new IllegalStateException("No single connected circuit in " + Arrays.deepToString(mainboard)));
+    }
 
-        throw new UnsupportedOperationException("Not yet implemented");
+    private OptionalLong tryTrace(Trace[][] mainboard, int row, int column) {
+        for (; row < mainboard.length; row++) {
+            var mainboardRow = mainboard[row];
+            for (; column < mainboardRow.length; column++) {
+                if (mainboardRow[column] == Trace.DOT) {
+                    var allPossibleTraces = findAllPossibleTraces(mainboard, mainboardRow, row, column);
+                    if (allPossibleTraces.isEmpty()) {
+                        return OptionalLong.empty();
+                    }
+
+                    for (var possibleTrace : allPossibleTraces) {
+                        mainboardRow[column] = possibleTrace;
+                        var nextPrintTime = tryTrace(mainboard, row, column + 1);
+                        if (nextPrintTime.isPresent()) {
+                            return OptionalLong.of(calculatePrintTime(row, column, possibleTrace) + nextPrintTime.getAsLong());
+                        }
+                        mainboardRow[column] = Trace.DOT;
+                    }
+                    return OptionalLong.empty();
+                }
+            }
+            column = 0;
+        }
+        return OptionalLong.of(0);
     }
 
     private static EnumSet<Trace> findAllPossibleTraces(Trace[][] mainboard, Trace[] mainboardRow, int row, int column) {
@@ -219,6 +251,30 @@ public class Solution extends PuzzleSolver<Long, Long> {
                     return Trace.J;
                 default:
                     throw new IllegalArgumentException("Invalid trace: " + trace);
+            }
+        }
+
+        @Override
+        public String toString() {
+            switch (this) {
+                case DOT:
+                    return ".";
+                case HASH:
+                    return "#";
+                case PIPE:
+                    return "|";
+                case DASH:
+                    return "-";
+                case F:
+                    return "F";
+                case SEVEN:
+                    return "7";
+                case L:
+                    return "L";
+                case J:
+                    return "J";
+                default:
+                    throw new UnsupportedOperationException("Trace " + name());
             }
         }
     }
