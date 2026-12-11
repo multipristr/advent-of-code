@@ -2,15 +2,18 @@ package src.advent2026.day11;
 
 import src.PuzzleSolver;
 
+import java.util.Collection;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.LongStream;
 import java.util.stream.Stream;
 
 public class Solution extends PuzzleSolver<Long, Long> {
     private static final Pattern LOGISTIC_SOFTWARE_PATTERN = Pattern.compile(
-            "(?<left>acc|-?\\d+) (?<operator>[+\\-]) (?<right>acc|-?\\d+)(?: if acc (?<accumulatorCondition>[<>]) (?<accumulatorGuard>-?\\d+))?"
+            "(?<left>acc|-?\\d+) (?<operator>[+-]) (?<right>acc|-?\\d+)(?: if acc (?<accumulatorCondition>[<>]) (?<accumulatorGuard>-?\\d+))?"
             );
 
     public static void main(String[] args) {
@@ -45,47 +48,57 @@ public class Solution extends PuzzleSolver<Long, Long> {
         return List.of(40L);
     }
 
-    @Override
-    public Long solvePartOne(Stream<String> lines) {
-        AtomicLong accumulator = new AtomicLong(2026);
-        lines.map(line -> {
+    private List<Function<Long, Long>> parseInstructions(Stream<String> lines) {
+        return lines.map(line -> {
                     var matcher = LOGISTIC_SOFTWARE_PATTERN.matcher(line);
                     matcher.find();
                     return matcher;
                 })
-                .forEach(matcher -> {
-                    var accumulatorCondition = matcher.group("accumulatorCondition");
-                    if (accumulatorCondition != null) {
-                        var accumulatorGuard = Long.parseLong(matcher.group("accumulatorGuard"));
-                        if ("<".equals(accumulatorCondition) && accumulator.get() < accumulatorGuard ||
-                            ">".equals(accumulatorCondition) && accumulator.get() > accumulatorGuard)
-                            executeOperation(accumulator, matcher);
-                    } else {
-                        executeOperation(accumulator, matcher);
-                    }
-                });
-        return accumulator.get();
+                .map(this::parseInstruction)
+                .collect(Collectors.toList());
     }
 
-    private static void executeOperation(AtomicLong accumulator, Matcher matcher) {
-        var leftString = matcher.group("left");
-        var left = determineOperandValue(accumulator, leftString);
-        var rightString = matcher.group("right");
-        var right = determineOperandValue(accumulator, rightString);
+    private Function<Long, Long> parseInstruction(Matcher matcher) {
         var operator = matcher.group("operator");
+        Function<Long, Long> instruction;
         if ("+".equals(operator)) {
-            accumulator.set(left + right);
+            var right = Long.parseLong(matcher.group("right"));
+            instruction = acc -> acc + right;
         } else {
-            accumulator.set(left - right);
+            var left = Long.parseLong(matcher.group("left"));
+            instruction = acc -> left - acc;
+        }
+
+        var accumulatorCondition = matcher.group("accumulatorCondition");
+        if (accumulatorCondition != null) {
+            var accumulatorGuard = Long.parseLong(matcher.group("accumulatorGuard"));
+            return "<".equals(accumulatorCondition) ?
+                    (acc -> acc < accumulatorGuard ? instruction.apply(acc) : acc) :
+                    (acc -> acc > accumulatorGuard ? instruction.apply(acc) : acc);
+        } else {
+            return instruction;
         }
     }
 
-    private static long determineOperandValue(AtomicLong accumulator, String operand) {
-        return "acc".equals(operand) ? accumulator.get() : Long.parseLong(operand);
+    @Override
+    public Long solvePartOne(Stream<String> lines) {
+        var instructions = parseInstructions(lines);
+        return computeItemNumber(instructions, 2026);
     }
 
     @Override
     public Long solvePartTwo(Stream<String> lines) {
-        throw new UnsupportedOperationException("Not yet implemented");
+        var instructions = parseInstructions(lines);
+        return LongStream.range(Long.MIN_VALUE, Long.MAX_VALUE).parallel()
+                .filter(locationId -> computeItemNumber(instructions, locationId) == 2026)
+                .count();
     }
+
+    private static long computeItemNumber(Collection<Function<Long, Long>> instructions, long accumulator) {
+        for (var instruction : instructions) {
+            accumulator = instruction.apply(accumulator);
+        }
+        return accumulator;
+    }
+
 }
