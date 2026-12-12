@@ -26,7 +26,7 @@ public class Solution extends PuzzleSolver<Long, Long> {
                 "L..7..\n" +
                 "......\n" +
                 "...#.."
-                , 
+                ,
                 "F-7\n" +
                 "|#|\n" +
                 "L-J"
@@ -120,14 +120,13 @@ public class Solution extends PuzzleSolver<Long, Long> {
     @Override
     public Long solvePartTwo(Stream<String> lines) {
         var mainboard = parseMainboard(lines);
-
         long initialPrintTime = -1;
         long newPrintTime = 0;
         int circuitLength = 0;
         while (initialPrintTime != newPrintTime) {
-            circuitLength = 0;
             initialPrintTime = newPrintTime;
             newPrintTime = 0;
+            circuitLength = 0;
             for (int row = 0; row < mainboard.length; row++) {
                 var mainboardRow = mainboard[row];
                 for (int column = 0; column < mainboardRow.length; column++) {
@@ -148,55 +147,54 @@ public class Solution extends PuzzleSolver<Long, Long> {
             }
         }
 
-        return initialPrintTime + tryTrace(mainboard, new boolean[mainboard.length][mainboard[0].length], circuitLength, 0, 0, -1, 0)
+        return initialPrintTime + tryTrace(mainboard, circuitLength, 0, 0)
                 .orElseThrow(() -> new IllegalStateException("No single connected circuit in " + Arrays.deepToString(mainboard)));
     }
 
-    private OptionalLong tryTrace(Trace[][] mainboard, boolean[][] closed, int remainingLength, int row, int column, int rowDirection, int columnDirection) {
-        if (remainingLength <= 0) {
-            return OptionalLong.of(0);
-        }
-        if (closed[row][column]) {
-            return OptionalLong.empty();
-        }
+    private OptionalLong tryTrace(Trace[][] mainboard, int circuitLength, int row, int column) {
+        for (; row < mainboard.length; row++) {
+            var mainboardRow = mainboard[row];
+            for (; column < mainboardRow.length; column++) {
+                if (mainboardRow[column] == Trace.DOT) {
+                    var allPossibleTraces = findAllPossibleTraces(mainboard, mainboardRow, row, column);
+                    if (allPossibleTraces.isEmpty()) {
+                        return OptionalLong.empty();
+                    }
 
-        var trace = mainboard[row][column];
-        closed[row][column] = true;
-        OptionalLong nextPrintTime = OptionalLong.empty();
-        if (trace != Trace.DOT) {
-            var nextDirections = trace.getDirections(rowDirection, columnDirection);
-            nextPrintTime = tryTrace(
-                    mainboard,
-                    closed,
-                    remainingLength - 1,
-                    row + nextDirections.getKey(),
-                    column + nextDirections.getValue(),
-                    nextDirections.getKey(),
-                    nextDirections.getValue()
-            );
-        } else {
-            var nextLength = remainingLength - 1;
-            for (var possibleTrace : findAllPossibleTraces(mainboard, mainboard[row], row, column)) {
-                mainboard[row][column] = possibleTrace;
-                var nextDirections = possibleTrace.getDirections(rowDirection, columnDirection);
-                nextPrintTime = tryTrace(
-                        mainboard,
-                        closed,
-                        nextLength,
-                        row + nextDirections.getKey(),
-                        column + nextDirections.getValue(),
-                        nextDirections.getKey(),
-                        nextDirections.getValue()
-                );
-                mainboard[row][column] = Trace.DOT;
-                if (nextPrintTime.isPresent()) {
-                    nextPrintTime = OptionalLong.of(nextPrintTime.getAsLong() + calculatePrintTime(row, column, possibleTrace));
-                    break;
+                    for (var possibleTrace : allPossibleTraces) {
+                        mainboardRow[column] = possibleTrace;
+                        if (isCorrectCircuit(mainboard, circuitLength, row, column)) {
+                            var nextPrintTime = tryTrace(mainboard, circuitLength, row, column + 1);
+                            if (nextPrintTime.isPresent()) {
+                                return OptionalLong.of(calculatePrintTime(row, column, possibleTrace) + nextPrintTime.getAsLong());
+                            }
+                        }
+                        mainboardRow[column] = Trace.DOT;
+                    }
+                    return OptionalLong.empty();
                 }
             }
+            column = 0;
         }
-        closed[row][column] = false;
-        return nextPrintTime;
+        return isCorrectCircuit(mainboard, circuitLength, 0, 0) ? OptionalLong.of(0) : OptionalLong.empty();
+    }
+
+    private boolean isCorrectCircuit(Trace[][] mainboard, int circuitLength, int row, int column) {
+        var closed = new boolean[mainboard.length][mainboard[0].length];
+        var trace = mainboard[row][column];
+        var directions = trace.directions.keySet().iterator().next();
+        while (!closed[row][column]) {
+            closed[row][column] = true;
+            --circuitLength;
+            trace = mainboard[row][column];
+            if (trace == Trace.DOT) {
+                return true;
+            }
+            directions = trace.getDirections(directions);
+            row += directions.getKey();
+            column += directions.getValue();
+        }
+        return circuitLength == 0;
     }
 
     private static EnumSet<Trace> findAllPossibleTraces(Trace[][] mainboard, Trace[] mainboardRow, int row, int column) {
@@ -285,8 +283,8 @@ public class Solution extends PuzzleSolver<Long, Long> {
             this.rightConnections = rightConnections;
         }
 
-        public Map.Entry<Integer, Integer> getDirections(int rowDirection, int columnDirection) {
-            return directions.get(Map.entry(rowDirection, columnDirection));
+        public Map.Entry<Integer, Integer> getDirections(Map.Entry<Integer, Integer> fromDirections) {
+            return directions.get(fromDirections);
         }
 
         private static Trace valueOf(char trace) {
