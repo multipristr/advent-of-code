@@ -89,7 +89,7 @@ public class Solution extends PuzzleSolver<Long, Long> {
     @Override
     public Long solvePartTwo(Stream<String> lines) {
         var instructions = parseInstructions(lines);
-        return LongStream.range(Long.MIN_VALUE, Long.MAX_VALUE).parallel()
+        return LongStream.rangeClosed(Long.MIN_VALUE, Long.MAX_VALUE).parallel()
                 .filter(locationId -> computeItemNumber(instructions, locationId) == 2026)
                 .count();
     }

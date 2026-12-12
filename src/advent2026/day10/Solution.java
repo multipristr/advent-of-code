@@ -4,6 +4,8 @@ import src.PuzzleSolver;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -119,11 +121,11 @@ public class Solution extends PuzzleSolver<Long, Long> {
                 .reduce(1L, (a, b) -> a * b);
     }
 
-    private long calculateFewestRegionBroadcastInstructions(char[][] region, List<Map.Entry<Integer, Integer>> robotPositions, List<Map.Entry<Integer, Integer>> shelterPositions) {
+    private long calculateFewestRegionBroadcastInstructions(char[][] region, Collection<Map.Entry<Integer, Integer>> robotPositions, Collection<Map.Entry<Integer, Integer>> shelterPositions) {
         throw new UnsupportedOperationException("Not yet implemented");
     }
 
-    private long calculateFewestRegionInstructions(char[][] region, List<Map.Entry<Integer, Integer>> robotPositions, List<Map.Entry<Integer, Integer>> shelterPositions) {
+    private long calculateFewestRegionInstructions(char[][] region, Collection<Map.Entry<Integer, Integer>> robotPositions, Collection<Map.Entry<Integer, Integer>> shelterPositions) {
         var shelters = shelterPositions.iterator();
         long instructions = 0;
         for (var robotPosition : robotPositions) {
@@ -212,6 +214,6 @@ public class Solution extends PuzzleSolver<Long, Long> {
 
     @FunctionalInterface
     private interface InstructionCalculator {
-        long calculateFewestInstruction(char[][] region, List<Map.Entry<Integer, Integer>> robotPositions, List<Map.Entry<Integer, Integer>> shelterPositions);
+        long calculateFewestInstruction(char[][] region, Collection<Map.Entry<Integer, Integer>> robotPositions, Collection<Map.Entry<Integer, Integer>> shelterPositions);
     }
 }
