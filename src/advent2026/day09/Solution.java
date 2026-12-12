@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.OptionalLong;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -92,10 +93,6 @@ public class Solution extends PuzzleSolver<Long, Long> {
     @Override
     public Long solvePartOne(Stream<String> lines) {
         var mainboard = parseMainboard(lines);
-        return computeSinglePossibilityTraces(mainboard);
-    }
-
-    private long computeSinglePossibilityTraces(Trace[][] mainboard) {
         long printTime = -1;
         long newPrintTime = 0;
         while (printTime != newPrintTime) {
@@ -123,35 +120,83 @@ public class Solution extends PuzzleSolver<Long, Long> {
     @Override
     public Long solvePartTwo(Stream<String> lines) {
         var mainboard = parseMainboard(lines);
-        var initialPrintTime = computeSinglePossibilityTraces(mainboard);
-        return initialPrintTime + tryTrace(mainboard, 0, 0)
+
+        long initialPrintTime = -1;
+        long newPrintTime = 0;
+        int circuitLength = 0;
+        while (initialPrintTime != newPrintTime) {
+            circuitLength = 0;
+            initialPrintTime = newPrintTime;
+            newPrintTime = 0;
+            for (int row = 0; row < mainboard.length; row++) {
+                var mainboardRow = mainboard[row];
+                for (int column = 0; column < mainboardRow.length; column++) {
+                    var trace = mainboardRow[column];
+                    if (trace == Trace.DOT) {
+                        var allPossibleTraces = findAllPossibleTraces(mainboard, mainboardRow, row, column);
+                        if (allPossibleTraces.size() == 1) {
+                            var deducedTrace = allPossibleTraces.iterator().next();
+                            mainboardRow[column] = deducedTrace;
+                            trace = deducedTrace;
+                        }
+                    }
+                    if (trace != Trace.HASH) {
+                        ++circuitLength;
+                    }
+                    newPrintTime += calculatePrintTime(row, column, trace);
+                }
+            }
+        }
+
+        return initialPrintTime + tryTrace(mainboard, new boolean[mainboard.length][mainboard[0].length], circuitLength, 0, 0, -1, 0)
                 .orElseThrow(() -> new IllegalStateException("No single connected circuit in " + Arrays.deepToString(mainboard)));
     }
 
-    private OptionalLong tryTrace(Trace[][] mainboard, int row, int column) {
-        for (; row < mainboard.length; row++) {
-            var mainboardRow = mainboard[row];
-            for (; column < mainboardRow.length; column++) {
-                if (mainboardRow[column] == Trace.DOT) {
-                    var allPossibleTraces = findAllPossibleTraces(mainboard, mainboardRow, row, column);
-                    if (allPossibleTraces.isEmpty()) {
-                        return OptionalLong.empty();
-                    }
+    private OptionalLong tryTrace(Trace[][] mainboard, boolean[][] closed, int remainingLength, int row, int column, int rowDirection, int columnDirection) {
+        if (remainingLength <= 0) {
+            return OptionalLong.of(0);
+        }
+        if (closed[row][column]) {
+            return OptionalLong.empty();
+        }
 
-                    for (var possibleTrace : allPossibleTraces) {
-                        mainboardRow[column] = possibleTrace;
-                        var nextPrintTime = tryTrace(mainboard, row, column + 1);
-                        if (nextPrintTime.isPresent()) {
-                            return OptionalLong.of(calculatePrintTime(row, column, possibleTrace) + nextPrintTime.getAsLong());
-                        }
-                        mainboardRow[column] = Trace.DOT;
-                    }
-                    return OptionalLong.empty();
+        var trace = mainboard[row][column];
+        closed[row][column] = true;
+        OptionalLong nextPrintTime = OptionalLong.empty();
+        if (trace != Trace.DOT) {
+            var nextDirections = trace.getDirections(rowDirection, columnDirection);
+            nextPrintTime = tryTrace(
+                    mainboard,
+                    closed,
+                    remainingLength - 1,
+                    row + nextDirections.getKey(),
+                    column + nextDirections.getValue(),
+                    nextDirections.getKey(),
+                    nextDirections.getValue()
+            );
+        } else {
+            var nextLength = remainingLength - 1;
+            for (var possibleTrace : findAllPossibleTraces(mainboard, mainboard[row], row, column)) {
+                mainboard[row][column] = possibleTrace;
+                var nextDirections = possibleTrace.getDirections(rowDirection, columnDirection);
+                nextPrintTime = tryTrace(
+                        mainboard,
+                        closed,
+                        nextLength,
+                        row + nextDirections.getKey(),
+                        column + nextDirections.getValue(),
+                        nextDirections.getKey(),
+                        nextDirections.getValue()
+                );
+                mainboard[row][column] = Trace.DOT;
+                if (nextPrintTime.isPresent()) {
+                    nextPrintTime = OptionalLong.of(nextPrintTime.getAsLong() + calculatePrintTime(row, column, possibleTrace));
+                    break;
                 }
             }
-            column = 0;
         }
-        return OptionalLong.of(0);
+        closed[row][column] = false;
+        return nextPrintTime;
     }
 
     private static EnumSet<Trace> findAllPossibleTraces(Trace[][] mainboard, Trace[] mainboardRow, int row, int column) {
@@ -179,23 +224,32 @@ public class Solution extends PuzzleSolver<Long, Long> {
     }
 
     private enum Trace {
-        DOT(0),
-        HASH(0),
-        PIPE(2),
-        DASH(3),
-        F(5),
-        SEVEN(7),
-        L(11),
-        J(13);
+        DOT(0, null),
+        HASH(0, null),
+        PIPE(2, -1, 0, -1, 0),
+        DASH(3, 0, -1, 0, -1),
+        F(5, 0, -1, 1, 0),
+        SEVEN(7, 0, 1, 1, 0),
+        L(11, 1, 0, 0, 1),
+        J(13, 1, 0, 0, -1);
 
         private final int basePrintTime;
+        private final Map<Map.Entry<Integer, Integer>, Map.Entry<Integer, Integer>> directions;
         private EnumSet<Trace> leftConnections;
         private EnumSet<Trace> upConnections;
         private EnumSet<Trace> downConnections;
         private EnumSet<Trace> rightConnections;
 
-        Trace(int basePrintTime) {
+        Trace(int basePrintTime, int fromRow, int fromColumn, int toRow, int toColumn) {
+            this(basePrintTime, Map.of(
+                    Map.entry(fromRow, fromColumn), Map.entry(toRow, toColumn),
+                    Map.entry(-toRow, -toColumn), Map.entry(-fromRow, -fromColumn)
+            ));
+        }
+
+        Trace(int basePrintTime, Map<Map.Entry<Integer, Integer>, Map.Entry<Integer, Integer>> directions) {
             this.basePrintTime = basePrintTime;
+            this.directions = directions;
         }
 
         static {
@@ -229,6 +283,10 @@ public class Solution extends PuzzleSolver<Long, Long> {
             this.upConnections = upConnections;
             this.downConnections = downConnections;
             this.rightConnections = rightConnections;
+        }
+
+        public Map.Entry<Integer, Integer> getDirections(int rowDirection, int columnDirection) {
+            return directions.get(Map.entry(rowDirection, columnDirection));
         }
 
         private static Trace valueOf(char trace) {
