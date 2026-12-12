@@ -176,7 +176,7 @@ public class Solution extends PuzzleSolver<Long, Long> {
             }
             column = 0;
         }
-        return isCorrectCircuit(mainboard, circuitLength, 0, 0) ? OptionalLong.of(0) : OptionalLong.empty();
+        return OptionalLong.of(0);
     }
 
     private boolean isCorrectCircuit(Trace[][] mainboard, int circuitLength, int row, int column) {
