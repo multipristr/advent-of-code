@@ -117,6 +117,30 @@ public class Solution extends PuzzleSolver<Long, Long> {
         return printTime;
     }
 
+    private static EnumSet<Trace> findAllPossibleTraces(Trace[][] mainboard, Trace[] mainboardRow, int row, int column) {
+        var left = getTraceAtRow(mainboardRow, column - 1);
+        var allPossibleTraces = EnumSet.copyOf(left.rightConnections);
+
+        var up = getTraceAt(mainboard, row - 1, column);
+        allPossibleTraces.retainAll(up.downConnections);
+
+        var down = getTraceAt(mainboard, row + 1, column);
+        allPossibleTraces.retainAll(down.upConnections);
+
+        var right = getTraceAtRow(mainboardRow, column + 1);
+        allPossibleTraces.retainAll(right.leftConnections);
+
+        return allPossibleTraces;
+    }
+
+    private static Trace getTraceAt(Trace[][] mainboard, int row, int column) {
+        return row < 0 || row >= mainboard.length ? Trace.HASH : getTraceAtRow(mainboard[row], column);
+    }
+
+    private static Trace getTraceAtRow(Trace[] mainboardRow, int column) {
+        return column < 0 || column >= mainboardRow.length ? Trace.HASH : mainboardRow[column];
+    }
+
     @Override
     public Long solvePartTwo(Stream<String> lines) {
         var mainboard = parseMainboard(lines);
@@ -147,11 +171,11 @@ public class Solution extends PuzzleSolver<Long, Long> {
             }
         }
 
-        return initialPrintTime + tryTrace(mainboard, circuitLength, 0, 0)
+        return initialPrintTime + calculateCircuitPrintTime(mainboard, circuitLength, 0, 0)
                 .orElseThrow(() -> new IllegalStateException("No single connected circuit in " + Arrays.deepToString(mainboard)));
     }
 
-    private OptionalLong tryTrace(Trace[][] mainboard, int circuitLength, int row, int column) {
+    private OptionalLong calculateCircuitPrintTime(Trace[][] mainboard, int circuitLength, int row, int column) {
         for (; row < mainboard.length; row++) {
             var mainboardRow = mainboard[row];
             for (; column < mainboardRow.length; column++) {
@@ -163,8 +187,8 @@ public class Solution extends PuzzleSolver<Long, Long> {
 
                     for (var possibleTrace : allPossibleTraces) {
                         mainboardRow[column] = possibleTrace;
-                        if (isCorrectCircuit(mainboard, circuitLength, row, column)) {
-                            var nextPrintTime = tryTrace(mainboard, circuitLength, row, column + 1);
+                        if (isSingleCircuit(mainboard, circuitLength, row, column)) {
+                            var nextPrintTime = calculateCircuitPrintTime(mainboard, circuitLength, row, column + 1);
                             if (nextPrintTime.isPresent()) {
                                 return OptionalLong.of(calculatePrintTime(row, column, possibleTrace) + nextPrintTime.getAsLong());
                             }
@@ -179,7 +203,7 @@ public class Solution extends PuzzleSolver<Long, Long> {
         return OptionalLong.of(0);
     }
 
-    private boolean isCorrectCircuit(Trace[][] mainboard, int circuitLength, int row, int column) {
+    private boolean isSingleCircuit(Trace[][] mainboard, int circuitLength, int row, int column) {
         var closed = new boolean[mainboard.length][mainboard[0].length];
         var trace = mainboard[row][column];
         var directions = trace.directions.keySet().iterator().next();
@@ -195,30 +219,6 @@ public class Solution extends PuzzleSolver<Long, Long> {
             column += directions.getValue();
         }
         return circuitLength == 0;
-    }
-
-    private static EnumSet<Trace> findAllPossibleTraces(Trace[][] mainboard, Trace[] mainboardRow, int row, int column) {
-        var left = getTraceAtRow(mainboardRow, column - 1);
-        var allPossibleTraces = EnumSet.copyOf(left.rightConnections);
-
-        var up = getTraceAt(mainboard, row - 1, column);
-        allPossibleTraces.retainAll(up.downConnections);
-
-        var down = getTraceAt(mainboard, row + 1, column);
-        allPossibleTraces.retainAll(down.upConnections);
-
-        var right = getTraceAtRow(mainboardRow, column + 1);
-        allPossibleTraces.retainAll(right.leftConnections);
-
-        return allPossibleTraces;
-    }
-
-    private static Trace getTraceAt(Trace[][] mainboard, int row, int column) {
-        return row < 0 || row >= mainboard.length ? Trace.HASH : getTraceAtRow(mainboard[row], column);
-    }
-
-    private static Trace getTraceAtRow(Trace[] mainboardRow, int column) {
-        return column < 0 || column >= mainboardRow.length ? Trace.HASH : mainboardRow[column];
     }
 
     private enum Trace {
