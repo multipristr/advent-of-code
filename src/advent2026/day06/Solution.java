@@ -9,14 +9,15 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public class Solution extends PuzzleSolver<Integer, String> {
     private static final Pattern INSTRUCTION_MANUAL_PATTERN = Pattern.compile("(?<lightId>\\d+)-(?<connectedToLightIds>[\\d,]+)");
-    private static final List<Function<Map.Entry<Integer, Integer>, Map.Entry<Integer, Integer>>> GRID_TRANSFORMATIONS = List.of(
-            Function.identity(),
+    private static final List<UnaryOperator<Map.Entry<Integer, Integer>>> GRID_TRANSFORMATIONS = List.of(
+            UnaryOperator.identity(),
             coordinates -> Map.entry(-coordinates.getValue(), coordinates.getKey()),
             coordinates -> Map.entry(-coordinates.getKey(), -coordinates.getValue()),
             coordinates -> Map.entry(coordinates.getValue(), -coordinates.getKey()),

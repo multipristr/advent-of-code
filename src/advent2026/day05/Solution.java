@@ -6,7 +6,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.function.Function;
+import java.util.function.IntUnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -53,7 +53,7 @@ public class Solution extends PuzzleSolver<Long, Long> {
             Set<Integer> pressReachedNumbers = new HashSet<>(10_000);
             for (var displayValue : reachableNumbers) {
                 for (var buttonFunctionality : buttonFunctionalities) {
-                    var newDisplayValue = buttonFunctionality.apply(displayValue);
+                    var newDisplayValue = buttonFunctionality.applyAsInt(displayValue);
                     if (newDisplayValue < 10_000 && !reachableNumbers.contains(newDisplayValue) && pressReachedNumbers.add(newDisplayValue)) {
                         reachableNumbersSum += newDisplayValue;
                     }
@@ -67,7 +67,7 @@ public class Solution extends PuzzleSolver<Long, Long> {
         return reachableNumbersSum;
     }
 
-    private Function<Integer, Integer> mapButtonToFunctionality(String button) {
+    private IntUnaryOperator mapButtonToFunctionality(String button) {
         if (button.charAt(1) == '*') {
             int buttonValue = Character.getNumericValue(button.charAt(2));
             return displayValue -> displayValue * buttonValue;

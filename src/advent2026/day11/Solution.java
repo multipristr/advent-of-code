@@ -3,18 +3,17 @@ package src.advent2026.day11;
 import src.PuzzleSolver;
 
 import java.util.ArrayDeque;
-import java.util.Collection;
-import java.util.HashSet;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
-import java.util.function.LongPredicate;
-import java.util.function.LongUnaryOperator;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-public class Solution extends PuzzleSolver<Long, Integer> {
+public class Solution extends PuzzleSolver<Long, Long> {
     private static final Pattern LOGISTIC_SOFTWARE_PATTERN = Pattern.compile(
             "(?<left>acc|-?\\d+) (?<operator>[+-]) (?<right>acc|-?\\d+)(?: if acc (?<accumulatorCondition>[<>]) (?<accumulatorGuard>-?\\d+))?"
             );
@@ -47,8 +46,8 @@ public class Solution extends PuzzleSolver<Long, Integer> {
     }
 
     @Override
-    public List<Integer> getExampleOutput2() {
-        return List.of(40);
+    public List<Long> getExampleOutput2() {
+        return List.of(40L);
     }
 
     @Override
@@ -86,50 +85,109 @@ public class Solution extends PuzzleSolver<Long, Integer> {
     }
 
     @Override
-    public Integer solvePartTwo(Stream<String> lines) {
-        var reversedLines = lines.collect(ArrayDeque<String>::new, ArrayDeque::addFirst, (a, b) -> b.forEach(a::addFirst));
-        Collection<Long> itemNumbers = Set.of(2026L);
+    public Long solvePartTwo(Stream<String> lines) {
+        Iterable<String> reversedLines = lines.collect(ArrayDeque::new, ArrayDeque::addFirst, (a, b) -> b.forEach(a::addFirst));
+        List<Range> itemNumbers = List.of(new Range(2026, 2026));
         for (var line : reversedLines) {
             var matcher = LOGISTIC_SOFTWARE_PATTERN.matcher(line);
             matcher.find();
             itemNumbers = computeItemNumbers(itemNumbers, matcher);
         }
-        return itemNumbers.size();
+        return itemNumbers.stream().mapToLong(Range::length).sum();
     }
 
-    private static Collection<Long> computeItemNumbers(Collection<Long> locationIds, Matcher matcher) {
+    private static List<Range> computeItemNumbers(List<Range> locationIds, Matcher matcher) {
         var computeItemNumber = createItemNumberComputation(matcher);
 
         var accumulatorCondition = matcher.group("accumulatorCondition");
         if (accumulatorCondition == null) {
-            return locationIds.stream().map(computeItemNumber::applyAsLong).collect(Collectors.toSet());
+            return locationIds.stream().map(computeItemNumber).collect(Collectors.toList());
         } else {
             var accumulatorGuard = Long.parseLong(matcher.group("accumulatorGuard"));
-            LongPredicate passesCondition = "<".equals(accumulatorCondition)
-                    ? accumulator -> accumulator < accumulatorGuard
-                    : accumulator -> accumulator > accumulatorGuard;
-            Collection<Long> itemNumbers = new HashSet<>();
-            for (var locationId : locationIds) {
-                if (!passesCondition.test(locationId)) {
-                    itemNumbers.add(locationId);
-                }
-                var itemNumber = computeItemNumber.applyAsLong(locationId);
-                if (passesCondition.test(itemNumber)) {
-                    itemNumbers.add(itemNumber);
-                }
+            Range inCondition, outsideCondition;
+            if ("<".equals(accumulatorCondition)) {
+                inCondition = new Range(Long.MIN_VALUE, accumulatorGuard - 1);
+                outsideCondition = new Range(accumulatorGuard, Long.MAX_VALUE);
+            } else {
+                inCondition = new Range(accumulatorGuard + 1, Long.MAX_VALUE);
+                outsideCondition = new Range(Long.MIN_VALUE, accumulatorGuard);
             }
-            return itemNumbers;
+            List<Range> itemNumbers = new ArrayList<>();
+            for (var locationId : locationIds) {
+                locationId.intersection(outsideCondition).ifPresent(itemNumbers::add);
+
+                var itemNumber = computeItemNumber.apply(locationId);
+                itemNumber.intersection(inCondition).ifPresent(itemNumbers::add);
+            }
+            return merge(itemNumbers);
         }
     }
 
-    private static LongUnaryOperator createItemNumberComputation(Matcher matcher) {
+    private static List<Range> merge(List<Range> ranges) {
+        ranges.sort(null);
+
+        List<Range> merged = new ArrayList<>();
+        var left = ranges.get(0);
+        var rangeIterator = ranges.listIterator(1);
+        while (rangeIterator.hasNext()) {
+            var right = rangeIterator.next();
+
+            if (right.from <= left.to + 1) {
+                left = new Range(left.from, Math.max(left.to, right.to));
+            } else {
+                merged.add(left);
+                left = right;
+            }
+        }
+        merged.add(left);
+        return merged;
+    }
+
+    private static UnaryOperator<Range> createItemNumberComputation(Matcher matcher) {
         var operator = matcher.group("operator");
         if ("+".equals(operator)) {
             var right = Long.parseLong(matcher.group("right"));
-            return accumulator -> accumulator - right;
+            return range -> new Range(range.from - right, range.to - right);
         } else {
             var left = Long.parseLong(matcher.group("left"));
-            return accumulator -> left - accumulator;
+            return range -> new Range(left - range.to, left - range.from);
+        }
+    }
+
+    private static final class Range implements Comparable<Range> {
+        private final long from;
+        private final long to;
+
+        private Range(long from, long to) {
+            this.from = from;
+            this.to = to;
+        }
+
+        private Optional<Range> intersection(Range other) {
+            long f = Math.max(from, other.from);
+            long t = Math.min(to, other.to);
+            return f <= t ? Optional.of(new Range(f, t)) : Optional.empty();
+        }
+
+        private long length() {
+            return to - from + 1;
+        }
+
+        @Override
+        public int compareTo(Range that) {
+            return Long.compare(from, that.from);
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (o == null || getClass() != o.getClass()) return false;
+            Range range = (Range) o;
+            return from == range.from && to == range.to;
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(from, to);
         }
     }
 }
