@@ -183,7 +183,8 @@ public class Solution extends PuzzleSolver<Long, Long> {
         return instructions;
     }
 
-    private int calculateFewestRobotInstructions(char[][] region, int[][] shelterDistances, int robotRow, int robotColumn, int shelterRow, int shelterColumn) {
+    private int calculateFewestRobotInstructions(char[][] region, int[][] shelterDistances,
+                                                 int robotRow, int robotColumn, int shelterRow, int shelterColumn) {
         Queue<Instruction> open = new PriorityQueue<>();
         open.add(new Instruction(shelterDistances, 0, robotRow, robotColumn));
         var closed = new boolean[region.length][region[0].length];
@@ -219,34 +220,27 @@ public class Solution extends PuzzleSolver<Long, Long> {
         throw new IllegalStateException("No path from [" + robotRow + ", " + robotColumn + "] to [" + shelterRow + ", " + shelterColumn + "] in " + Arrays.deepToString(region));
     }
 
-    private static final class Instruction implements Comparable<Instruction> {
+    private static final class Instruction extends Step {
         private final int row;
         private final int column;
-        private final int instructions;
-        private final int remainingDistance;
 
         private Instruction(int[][] shelterDistances, int instructions, int row, int column) {
+            super(instructions, shelterDistances[row][column]);
             this.row = row;
             this.column = column;
-            this.instructions = instructions;
-            remainingDistance = shelterDistances[row][column];
-        }
-
-        @Override
-        public int compareTo(Instruction that) {
-            return (instructions + remainingDistance) - (that.instructions + that.remainingDistance);
         }
 
         @Override
         public boolean equals(Object o) {
             if (o == null || getClass() != o.getClass()) return false;
+            if (!super.equals(o)) return false;
             Instruction that = (Instruction) o;
-            return row == that.row && column == that.column && instructions == that.instructions;
+            return row == that.row && column == that.column;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(row, column, instructions);
+            return Objects.hash(super.hashCode(), row, column);
         }
     }
 
@@ -273,40 +267,39 @@ public class Solution extends PuzzleSolver<Long, Long> {
             if (moveAllRobots(region, robots.positions, left, 0, -1)) {
                 var previousInstructions = closed.get(left);
                 if (previousInstructions == null || previousInstructions > instructions) {
-                    closed.put(left, instructions);
                     open.add(new Robots(shelterDistances, left, instructions));
+                    closed.put(left, instructions);
                 }
             }
             Collection<Map.Entry<Integer, Integer>> up = new ArrayList<>(robots.positions.size());
             if (moveAllRobots(region, robots.positions, up, -1, 0)) {
                 var previousInstructions = closed.get(up);
                 if (previousInstructions == null || previousInstructions > instructions) {
-                    closed.put(up, instructions);
                     open.add(new Robots(shelterDistances, up, instructions));
+                    closed.put(up, instructions);
                 }
             }
             Collection<Map.Entry<Integer, Integer>> down = new ArrayList<>(robots.positions.size());
             if (moveAllRobots(region, robots.positions, down, 1, 0)) {
                 var previousInstructions = closed.get(down);
                 if (previousInstructions == null || previousInstructions > instructions) {
-                    closed.put(down, instructions);
                     open.add(new Robots(shelterDistances, down, instructions));
+                    closed.put(down, instructions);
                 }
             }
             Collection<Map.Entry<Integer, Integer>> right = new ArrayList<>(robots.positions.size());
             if (moveAllRobots(region, robots.positions, right, 0, 1)) {
                 var previousInstructions = closed.get(right);
                 if (previousInstructions == null || previousInstructions > instructions) {
-                    closed.put(right, instructions);
                     open.add(new Robots(shelterDistances, right, instructions));
+                    closed.put(right, instructions);
                 }
             }
         }
         throw new IllegalStateException("No broadcast path from " + robotPositions + " to " + shelterPositions + " in " + Arrays.deepToString(region));
     }
 
-    private boolean moveAllRobots(
-            char[][] region,
+    private boolean moveAllRobots(char[][] region,
             Collection<Map.Entry<Integer, Integer>> fromPositions,
             Collection<Map.Entry<Integer, Integer>> toPositions,
             int rowDirection, int columnDirection) {
@@ -324,34 +317,54 @@ public class Solution extends PuzzleSolver<Long, Long> {
         return anyMoved;
     }
 
-    private static final class Robots implements Comparable<Robots> {
+    private static final class Robots extends Step {
         private final Collection<Map.Entry<Integer, Integer>> positions;
-        private final int instructions;
-        private final int remainingDistance;
 
-        private Robots(int[][] shelterDistances,
-                       Collection<Map.Entry<Integer, Integer>> robotPositions,
-                       int instructions) {
+        private Robots(int[][] shelterDistances, Collection<Map.Entry<Integer, Integer>> robotPositions, int instructions) {
+            super(instructions,
+                    robotPositions.stream().mapToInt(position -> shelterDistances[position.getKey()][position.getValue()]).max().orElseThrow()
+            );
             this.positions = robotPositions;
-            this.instructions = instructions;
-            this.remainingDistance = robotPositions.stream().mapToInt(position -> shelterDistances[position.getKey()][position.getValue()]).max().orElseThrow();
         }
 
         @Override
-        public int compareTo(Robots that) {
+        public boolean equals(Object o) {
+            if (o == null || getClass() != o.getClass()) return false;
+            if (!super.equals(o)) return false;
+            Robots robots = (Robots) o;
+            return Objects.equals(positions, robots.positions);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(super.hashCode(), positions);
+        }
+    }
+
+    private static abstract class Step implements Comparable<Step> {
+        final int instructions;
+        final int remainingDistance;
+
+        private Step(int instructions, int remainingDistance) {
+            this.instructions = instructions;
+            this.remainingDistance = remainingDistance;
+        }
+
+        @Override
+        public int compareTo(Step that) {
             return (instructions + remainingDistance) - (that.instructions + that.remainingDistance);
         }
 
         @Override
         public boolean equals(Object o) {
             if (o == null || getClass() != o.getClass()) return false;
-            Robots robots = (Robots) o;
-            return instructions == robots.instructions && Objects.equals(positions, robots.positions);
+            Step step = (Step) o;
+            return instructions == step.instructions;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(positions, instructions);
+            return Objects.hashCode(instructions);
         }
     }
 }
