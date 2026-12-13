@@ -203,12 +203,12 @@ public class Solution extends PuzzleSolver<Long, Long> {
         return OptionalLong.of(0);
     }
 
-    private boolean isSingleCircuit(Trace[][] mainboard, int circuitLength, int row, int column) {
-        var closed = new boolean[mainboard.length][mainboard[0].length];
+    private boolean isSingleCircuit(Trace[][] mainboard, int circuitLength, int startRow, int startColumn) {
+        var row = startRow;
+        var column = startColumn;
         var trace = mainboard[row][column];
         var directions = trace.directions.keySet().iterator().next();
-        while (!closed[row][column]) {
-            closed[row][column] = true;
+        do {
             --circuitLength;
             trace = mainboard[row][column];
             if (trace == Trace.DOT) {
@@ -217,7 +217,7 @@ public class Solution extends PuzzleSolver<Long, Long> {
             directions = trace.getDirections(directions);
             row += directions.getKey();
             column += directions.getValue();
-        }
+        } while (row != startRow || column != startColumn);
         return circuitLength == 0;
     }
 
