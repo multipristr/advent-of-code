@@ -91,7 +91,9 @@ public class Solution extends PuzzleSolver<Long, Long> {
 
     @FunctionalInterface
     private interface InstructionCalculator {
-        long calculateFewestInstruction(char[][] region, Collection<Map.Entry<Integer, Integer>> robotPositions, Collection<Map.Entry<Integer, Integer>> shelterPositions);
+        long calculateFewestInstruction(char[][] region, int[][] shelterDistances,
+                                        Collection<Map.Entry<Integer, Integer>> robotPositions,
+                                        Collection<Map.Entry<Integer, Integer>> shelterPositions);
     }
 
     private long solve(Stream<String> lines, InstructionCalculator instructionCalculator) {
@@ -114,9 +116,44 @@ public class Solution extends PuzzleSolver<Long, Long> {
                             }
                         }
                     }
-                    return instructionCalculator.calculateFewestInstruction(region, robotPositions, shelterPositions);
+                    var shelterDistances = calculateShelterDistances(region, shelterPositions);
+                    return instructionCalculator.calculateFewestInstruction(region, shelterDistances, robotPositions, shelterPositions);
                 })
                 .reduce(1L, (a, b) -> a * b);
+    }
+
+    private int[][] calculateShelterDistances(char[][] region, Collection<Map.Entry<Integer, Integer>> shelterPositions) {
+        var open = shelterPositions;
+        var shelterDistances = new int[region.length][region[0].length];
+        for (int distance = 0; !open.isEmpty(); distance++) {
+            List<Map.Entry<Integer, Integer>> nextOpen = new ArrayList<>();
+            for (var position : open) {
+                var regionRow = region[position.getKey()];
+                var rowShelterDistances = shelterDistances[position.getKey()];
+                var left = position.getValue() - 1;
+                if (canMoveToRow(regionRow, left) && (distance == 0 || rowShelterDistances[left] == 0)) {
+                    nextOpen.add(Map.entry(position.getKey(), left));
+                    rowShelterDistances[left] = distance;
+                }
+                var up = position.getKey() + 1;
+                if (canMoveTo(region, up, position.getValue()) && (distance == 0 || shelterDistances[up][position.getValue()] == 0)) {
+                    nextOpen.add(Map.entry(up, position.getValue()));
+                    shelterDistances[up][position.getValue()] = distance;
+                }
+                var down = position.getKey() - 1;
+                if (canMoveTo(region, down, position.getValue()) && (distance == 0 || shelterDistances[down][position.getValue()] == 0)) {
+                    nextOpen.add(Map.entry(down, position.getValue()));
+                    shelterDistances[down][position.getValue()] = distance;
+                }
+                var right = position.getValue() + 1;
+                if (canMoveToRow(regionRow, right) && (distance == 0 || rowShelterDistances[right] == 0)) {
+                    nextOpen.add(Map.entry(position.getKey(), right));
+                    rowShelterDistances[right] = distance;
+                }
+            }
+            open = nextOpen;
+        }
+        return shelterDistances;
     }
 
     @Override
@@ -132,21 +169,23 @@ public class Solution extends PuzzleSolver<Long, Long> {
         return column >= 0 && column < regionRow.length && regionRow[column] != '#';
     }
 
-    private long calculateFewestRegionInstructions(char[][] region, Collection<Map.Entry<Integer, Integer>> robotPositions, Collection<Map.Entry<Integer, Integer>> shelterPositions) {
+    private long calculateFewestRegionInstructions(char[][] region, int[][] shelterDistances,
+                                                   Collection<Map.Entry<Integer, Integer>> robotPositions,
+                                                   Collection<Map.Entry<Integer, Integer>> shelterPositions) {
         var shelters = shelterPositions.iterator();
         long instructions = 0;
         for (var robotPosition : robotPositions) {
             var shelterPosition = shelters.next();
-            instructions += calculateFewestRobotInstructions(region,
+            instructions += calculateFewestRobotInstructions(region, shelterDistances,
                     robotPosition.getKey(), robotPosition.getValue(),
                     shelterPosition.getKey(), shelterPosition.getValue());
         }
         return instructions;
     }
 
-    private int calculateFewestRobotInstructions(char[][] region, int robotRow, int robotColumn, int shelterRow, int shelterColumn) {
+    private int calculateFewestRobotInstructions(char[][] region, int[][] shelterDistances, int robotRow, int robotColumn, int shelterRow, int shelterColumn) {
         Queue<Instruction> open = new PriorityQueue<>();
-        open.add(new Instruction(shelterRow, shelterColumn, 0, robotRow, robotColumn));
+        open.add(new Instruction(shelterDistances, 0, robotRow, robotColumn));
         var closed = new boolean[region.length][region[0].length];
         closed[robotRow][robotColumn] = true;
         while (!open.isEmpty()) {
@@ -158,22 +197,22 @@ public class Solution extends PuzzleSolver<Long, Long> {
             var regionRow = region[instruction.row];
             var left = instruction.column - 1;
             if (canMoveToRow(regionRow, left) && !closed[instruction.row][left]) {
-                open.add(new Instruction(shelterRow, shelterColumn, instruction.instructions + 1, instruction.row, left));
+                open.add(new Instruction(shelterDistances, instruction.instructions + 1, instruction.row, left));
                 closed[instruction.row][left] = true;
             }
             var up = instruction.row + 1;
             if (canMoveTo(region, up, instruction.column) && !closed[up][instruction.column]) {
-                open.add(new Instruction(shelterRow, shelterColumn, instruction.instructions + 1, up, instruction.column));
+                open.add(new Instruction(shelterDistances, instruction.instructions + 1, up, instruction.column));
                 closed[up][instruction.column] = true;
             }
             var down = instruction.row - 1;
             if (canMoveTo(region, down, instruction.column) && !closed[down][instruction.column]) {
-                open.add(new Instruction(shelterRow, shelterColumn, instruction.instructions + 1, down, instruction.column));
+                open.add(new Instruction(shelterDistances, instruction.instructions + 1, down, instruction.column));
                 closed[down][instruction.column] = true;
             }
             var right = instruction.column + 1;
             if (canMoveToRow(regionRow, right) && !closed[instruction.row][right]) {
-                open.add(new Instruction(shelterRow, shelterColumn, instruction.instructions + 1, instruction.row, right));
+                open.add(new Instruction(shelterDistances, instruction.instructions + 1, instruction.row, right));
                 closed[instruction.row][right] = true;
             }
         }
@@ -186,11 +225,11 @@ public class Solution extends PuzzleSolver<Long, Long> {
         private final int instructions;
         private final int remainingDistance;
 
-        private Instruction(int shelterRow, int shelterColumn, int instructions, int row, int column) {
+        private Instruction(int[][] shelterDistances, int instructions, int row, int column) {
             this.row = row;
             this.column = column;
             this.instructions = instructions;
-            remainingDistance = Math.abs(row - shelterRow) + Math.abs(column - shelterColumn);
+            remainingDistance = shelterDistances[row][column];
         }
 
         @Override
@@ -216,10 +255,11 @@ public class Solution extends PuzzleSolver<Long, Long> {
         return solve(lines, this::calculateFewestRegionBroadcastInstructions);
     }
 
-    private long calculateFewestRegionBroadcastInstructions(char[][] region, Collection<Map.Entry<Integer, Integer>> robotPositions,
+    private long calculateFewestRegionBroadcastInstructions(char[][] region, int[][] shelterDistances,
+                                                            Collection<Map.Entry<Integer, Integer>> robotPositions,
                                                             Collection<Map.Entry<Integer, Integer>> shelterPositions) {
         Queue<Robots> open = new PriorityQueue<>();
-        open.add(new Robots(shelterPositions, robotPositions, 0));
+        open.add(new Robots(shelterDistances, robotPositions, 0));
         Map<Collection<Map.Entry<Integer, Integer>>, Integer> closed = new HashMap<>();
         closed.put(robotPositions, 0);
         while (!open.isEmpty()) {
@@ -234,7 +274,7 @@ public class Solution extends PuzzleSolver<Long, Long> {
                 var previousInstructions = closed.get(left);
                 if (previousInstructions == null || previousInstructions > instructions) {
                     closed.put(left, instructions);
-                    open.add(new Robots(shelterPositions, left, instructions));
+                    open.add(new Robots(shelterDistances, left, instructions));
                 }
             }
             Collection<Map.Entry<Integer, Integer>> up = new ArrayList<>(robots.positions.size());
@@ -242,7 +282,7 @@ public class Solution extends PuzzleSolver<Long, Long> {
                 var previousInstructions = closed.get(up);
                 if (previousInstructions == null || previousInstructions > instructions) {
                     closed.put(up, instructions);
-                    open.add(new Robots(shelterPositions, up, instructions));
+                    open.add(new Robots(shelterDistances, up, instructions));
                 }
             }
             Collection<Map.Entry<Integer, Integer>> down = new ArrayList<>(robots.positions.size());
@@ -250,7 +290,7 @@ public class Solution extends PuzzleSolver<Long, Long> {
                 var previousInstructions = closed.get(down);
                 if (previousInstructions == null || previousInstructions > instructions) {
                     closed.put(down, instructions);
-                    open.add(new Robots(shelterPositions, down, instructions));
+                    open.add(new Robots(shelterDistances, down, instructions));
                 }
             }
             Collection<Map.Entry<Integer, Integer>> right = new ArrayList<>(robots.positions.size());
@@ -258,7 +298,7 @@ public class Solution extends PuzzleSolver<Long, Long> {
                 var previousInstructions = closed.get(right);
                 if (previousInstructions == null || previousInstructions > instructions) {
                     closed.put(right, instructions);
-                    open.add(new Robots(shelterPositions, right, instructions));
+                    open.add(new Robots(shelterDistances, right, instructions));
                 }
             }
         }
@@ -289,18 +329,12 @@ public class Solution extends PuzzleSolver<Long, Long> {
         private final int instructions;
         private final int remainingDistance;
 
-        private Robots(Collection<Map.Entry<Integer, Integer>> shelterPositions,
+        private Robots(int[][] shelterDistances,
                        Collection<Map.Entry<Integer, Integer>> robotPositions,
                        int instructions) {
             this.positions = robotPositions;
             this.instructions = instructions;
-            int maxDistance = Integer.MIN_VALUE;
-            var shelters = shelterPositions.iterator();
-            for (var robotPosition : robotPositions) {
-                var shelterPosition = shelters.next();
-                maxDistance = Math.max(Math.abs(robotPosition.getKey() - shelterPosition.getKey()) + Math.abs(robotPosition.getValue() - shelterPosition.getValue()), maxDistance);
-            }
-            this.remainingDistance = maxDistance;
+            this.remainingDistance = robotPositions.stream().mapToInt(position -> shelterDistances[position.getKey()][position.getValue()]).max().orElseThrow();
         }
 
         @Override
