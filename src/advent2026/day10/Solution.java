@@ -125,28 +125,30 @@ public class Solution extends PuzzleSolver<Long, Long> {
     private int[][] calculateShelterDistances(char[][] region, Collection<Map.Entry<Integer, Integer>> shelterPositions) {
         var open = shelterPositions;
         var shelterDistances = new int[region.length][region[0].length];
-        for (int distance = 0; !open.isEmpty(); distance++) {
+        for (int distance = 2; !open.isEmpty(); distance++) {
             List<Map.Entry<Integer, Integer>> nextOpen = new ArrayList<>();
             for (var position : open) {
                 var regionRow = region[position.getKey()];
                 var rowShelterDistances = shelterDistances[position.getKey()];
+                rowShelterDistances[position.getValue()] = distance - 1;
+
                 var left = position.getValue() - 1;
-                if (canMoveToRow(regionRow, left) && (distance == 0 || rowShelterDistances[left] == 0)) {
+                if (canMoveToRow(regionRow, left) && rowShelterDistances[left] == 0) {
                     nextOpen.add(Map.entry(position.getKey(), left));
                     rowShelterDistances[left] = distance;
                 }
                 var up = position.getKey() + 1;
-                if (canMoveTo(region, up, position.getValue()) && (distance == 0 || shelterDistances[up][position.getValue()] == 0)) {
+                if (canMoveTo(region, up, position.getValue()) && shelterDistances[up][position.getValue()] == 0) {
                     nextOpen.add(Map.entry(up, position.getValue()));
                     shelterDistances[up][position.getValue()] = distance;
                 }
                 var down = position.getKey() - 1;
-                if (canMoveTo(region, down, position.getValue()) && (distance == 0 || shelterDistances[down][position.getValue()] == 0)) {
+                if (canMoveTo(region, down, position.getValue()) && shelterDistances[down][position.getValue()] == 0) {
                     nextOpen.add(Map.entry(down, position.getValue()));
                     shelterDistances[down][position.getValue()] = distance;
                 }
                 var right = position.getValue() + 1;
-                if (canMoveToRow(regionRow, right) && (distance == 0 || rowShelterDistances[right] == 0)) {
+                if (canMoveToRow(regionRow, right) && rowShelterDistances[right] == 0) {
                     nextOpen.add(Map.entry(position.getKey(), right));
                     rowShelterDistances[right] = distance;
                 }
