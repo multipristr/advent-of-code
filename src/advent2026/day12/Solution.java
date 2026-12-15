@@ -2,6 +2,8 @@ package src.advent2026.day12;
 
 import src.PuzzleSolver;
 
+import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -105,6 +107,7 @@ public class Solution extends PuzzleSolver<Long, Long> {
 
             var mundaneModeLines = workshopSchematic[group + 2].split("\\R");
             room.mundaneMode = Arrays.stream(mundaneModeLines).map(String::toCharArray).toArray(char[][]::new);
+            room.mundanePaths = computePaths(room.mundaneMode);
         }
 
         // T = [9, 2], 9 = [2, 9], 2 = [9, 2]
@@ -141,10 +144,69 @@ public class Solution extends PuzzleSolver<Long, Long> {
         return mundaneMode[r][c];
     }
 
+    private static Map<Map.Entry<Integer, Integer>, List<Path>> computePaths(char[][] mundaneMode) {
+        Map<Map.Entry<Integer, Integer>, List<Path>> paths = new HashMap<>();
+
+        for (int i = 0; i < mundaneMode.length; i++) {
+            if (mundaneMode[0][i] == '.') {
+                paths.put(Map.entry(0, i), computePath(mundaneMode, 0, i));
+            }
+            if (mundaneMode[i][0] == '.') {
+                paths.put(Map.entry(i, 0), computePath(mundaneMode, i, 0));
+            }
+            if (mundaneMode[mundaneMode.length - 1][i] == '.') {
+                paths.put(Map.entry(mundaneMode.length - 1, i), computePath(mundaneMode, mundaneMode.length - 1, i));
+            }
+        }
+
+        return paths;
+    }
+
+    private static List<Path> computePath(char[][] mundaneMode, int fromRow, int fromColumn) {
+        List<Path> paths = new ArrayList<>(3);
+        var from = Map.entry(fromRow, fromColumn);
+        var open = new ArrayDeque<>(List.of(new Path(from, 0)));
+        var closed = new boolean[mundaneMode.length][mundaneMode[0].length];
+        closed[fromRow][fromColumn] = true;
+        var maxIndex = mundaneMode.length - 1;
+
+        while (!open.isEmpty()) {
+            var path = open.poll();
+            if ((path.to.getKey() != fromRow || path.to.getValue() != fromColumn)
+                    && (path.to.getKey() == 0 || path.to.getKey() == maxIndex || path.to.getValue() == maxIndex)) {
+                paths.add(path);
+            }
+
+            var up = path.to.getKey() - 1;
+            if (canStepTo(mundaneMode, closed, up, path.to.getValue())) {
+                open.add(new Path(Map.entry(up, path.to.getValue()), path.steps + 1));
+                closed[up][path.to.getValue()] = true;
+            }
+            var down = path.to.getKey() + 1;
+            if (canStepTo(mundaneMode, closed, down, path.to.getValue())) {
+                open.add(new Path(Map.entry(down, path.to.getValue()), path.steps + 1));
+                closed[down][path.to.getValue()] = true;
+            }
+            var right = path.to.getValue() + 1;
+            if (canStepTo(mundaneMode, closed, path.to.getKey(), right)) {
+                open.add(new Path(Map.entry(path.to.getKey(), right), path.steps + 1));
+                closed[path.to.getKey()][right] = true;
+            }
+        }
+
+        return paths;
+    }
+
+    private static boolean canStepTo(char[][] mundaneMode, boolean[][] closed, int toRow, int toColumn) {
+        return toRow >= 0 && toRow < mundaneMode.length && toColumn >= 0 && toColumn < mundaneMode[toRow].length
+                && mundaneMode[toRow][toColumn] == '.' && !closed[toRow][toColumn];
+    }
+
     private static final class Room {
         private final char name;
         private Room[][] recursiveMode;
         private char[][] mundaneMode;
+        private Map<Map.Entry<Integer, Integer>, List<Path>> mundanePaths;
 
         private Room(char name) {
             this.name = name;
@@ -153,6 +215,21 @@ public class Solution extends PuzzleSolver<Long, Long> {
         @Override
         public String toString() {
             return String.valueOf(name);
+        }
+    }
+
+    private static final class Path {
+        private final Map.Entry<Integer, Integer> to;
+        private final int steps;
+
+        private Path(Map.Entry<Integer, Integer> to, int steps) {
+            this.to = to;
+            this.steps = steps;
+        }
+
+        @Override
+        public String toString() {
+            return "to " + to + ", " + steps;
         }
     }
 
