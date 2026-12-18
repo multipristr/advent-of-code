@@ -105,17 +105,19 @@ public class Solution extends PuzzleSolver<String, String> {
             solvedEquations = locationInstructions.stream()
                     .filter(instruction -> {
                         locationCoordinates.forEach(instruction::plugIn);
-                        return instruction.terms.size() == 1;
+                        return instruction.terms.size() <= 1;
                     })
                     .collect(Collectors.toList());
             for (var solvedEquation : solvedEquations) {
-                var solution = solvedEquation.getSolution();
-                if (locationToFind.equals(solution.getKey())) {
-                    return solution.getValue().getKey() + "," + solution.getValue().getValue();
+                if (solvedEquation.terms.size() == 1) {
+                    var solution = solvedEquation.getSolution();
+                    if (locationToFind.equals(solution.getKey())) {
+                        return solution.getValue().getKey() + "," + solution.getValue().getValue();
+                    }
+                    locationCoordinates.put(solution.getKey(), solution.getValue());
                 }
-                locationCoordinates.put(solution.getKey(), solution.getValue());
+                locationInstructions.remove(solvedEquation);
             }
-            locationInstructions.removeAll(solvedEquations);
         } while (!solvedEquations.isEmpty());
 
         while (!locationInstructions.isEmpty()) {
