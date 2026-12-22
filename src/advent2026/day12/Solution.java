@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.PriorityQueue;
 import java.util.Queue;
 import java.util.StringJoiner;
 import java.util.stream.Collectors;
@@ -113,14 +114,16 @@ public class Solution extends PuzzleSolver<Long, Long> {
             room.mundaneMode = Arrays.stream(mundaneModeLines).map(String::toCharArray).toArray(char[][]::new);
         }
 
+        Paths paths = expandRoom(rooms.get('T'), 1);
         long fewestSteps = Long.MAX_VALUE;
         var tRoomRecursiveMode = rooms.get('T').recursiveMode;
-        for (int row = 0; row < tRoomRecursiveMode.length; row++) {
-            var paths = computeRecursivePath(tRoomRecursiveMode, 9, row, 0);
-            for (var path : paths) {
-                // TODO FIXME filter last column
-                if (path.steps < fewestSteps) {
-                    fewestSteps = path.steps;
+        long offset = (long) Math.pow(tRoomRecursiveMode.length, 1);
+        for (int mundaneRow = 0; mundaneRow < tRoomRecursiveMode.length; mundaneRow++) {
+            for (var recursiveRow : expandRoom(tRoomRecursiveMode[mundaneRow][0], 1).getFromLeftPaths().keySet()) {
+                for (var path : computeRecursivePath(tRoomRecursiveMode, 1, offset, mundaneRow, 0, recursiveRow, 0)) {
+                    if (path.steps < fewestSteps && path.toMundaneColumn >= tRoomRecursiveMode.length - 1 && path.getToColumn() >= offset - 1) {
+                        fewestSteps = path.steps;
+                    }
                 }
             }
         }
@@ -142,69 +145,109 @@ public class Solution extends PuzzleSolver<Long, Long> {
 
     private static Paths computeRecursivePaths(Room[][] recursiveMode, int recursiveExpansion) {
         Paths paths = new Paths();
+        long offset = (long) Math.pow(recursiveMode.length, recursiveExpansion);
 
         var firstRowRecursiveMode = recursiveMode[0];
-        for (int column = 0; column < firstRowRecursiveMode.length; column++) {
-            if (expandRoom(firstRowRecursiveMode[column], recursiveExpansion).) {
-                paths.put(Map.entry(0, column), computeRecursivePath(recursiveMode, recursiveExpansion, 0, column));
+        for (int mundaneColumn = 0; mundaneColumn < firstRowRecursiveMode.length; mundaneColumn++) {
+            for (var recursiveColumn : expandRoom(firstRowRecursiveMode[mundaneColumn], recursiveExpansion).getFromTopPaths().keySet()) {
+                paths.addFromTopPaths(
+                        mundaneColumn * offset + recursiveColumn,
+                        computeRecursivePath(recursiveMode, recursiveExpansion, offset, 0, mundaneColumn, 0, recursiveColumn)
+                );
             }
         }
         var lastRow = recursiveMode.length - 1;
-        for (int row = 1; row < lastRow; row++) {
-            if (expandRoom(recursiveMode[row][0], recursiveExpansion).) {
-                paths.put(Map.entry(row, 0), computeRecursivePath(recursiveMode, recursiveExpansion, row, 0));
+        for (int mundaneRow = 1; mundaneRow < lastRow; mundaneRow++) {
+            for (var recursiveRow : expandRoom(recursiveMode[mundaneRow][0], recursiveExpansion).getFromLeftPaths().keySet()) {
+                paths.addFromLeftPaths(
+                        mundaneRow * offset + recursiveRow,
+                        computeRecursivePath(recursiveMode, recursiveExpansion, offset, mundaneRow, 0, recursiveRow, 0)
+                );
             }
         }
         var lastRowRecursiveMode = recursiveMode[lastRow];
-        for (int column = 0; column < lastRowRecursiveMode.length; column++) {
-            if (expandRoom(lastRowRecursiveMode[column], recursiveExpansion).) {
-                paths.put(Map.entry(lastRow, column), computeRecursivePath(recursiveMode, recursiveExpansion, lastRow, column));
+        for (int mundaneColumn = 0; mundaneColumn < lastRowRecursiveMode.length; mundaneColumn++) {
+            for (var recursiveColumn : expandRoom(lastRowRecursiveMode[mundaneColumn], recursiveExpansion).getFromBottomPaths().keySet()) {
+                paths.addFromBottomPaths(
+                        mundaneColumn * offset + recursiveColumn,
+                        computeRecursivePath(recursiveMode, recursiveExpansion, offset, lastRow, mundaneColumn, offset - 1, recursiveColumn)
+                );
             }
         }
 
         return paths;
     }
 
-    private static List<Path> computeRecursivePath(Room[][] recursiveMode, int recursiveExpansion, int fromRow, int fromColumn) {
-        List<Path> paths = new ArrayList<>();
-        Queue<RecursivePath> open = new ArrayDeque<>();
-        open.add(new RecursivePath(fromRow, fromColumn, 0));
-        var closed = new boolean[recursiveMode.length][recursiveMode[0].length];
-        closed[fromRow][fromColumn] = true;
+    private static List<Path> computeRecursivePath(Room[][] recursiveMode, int recursiveExpansion, long offset,
+                                                   int fromMundaneRow, int fromMundaneColumn, long fromRecursiveRow, long fromRecursiveColumn) {
+        var lastMundaneIndex = recursiveMode.length - 1;
+        var lastRecursiveIndex = offset - 1;
+
+        List<Path> paths = null;
+        Queue<RecursivePath> open = new PriorityQueue<>();
+        open.add(new RecursivePath(fromMundaneRow, fromMundaneColumn, 0, fromRecursiveRow, fromRecursiveColumn));
+        Map<Position, Long> closed = new HashMap<>();
+        closed.put(new Position(fromMundaneRow, fromMundaneColumn, fromRecursiveRow, fromRecursiveColumn), 0L);
 
         while (!open.isEmpty()) {
             var path = open.poll();
-            if ((path.toRow != fromRow || path.toColumn != fromColumn) &&
-                    (path.toRow == 0 || path.toRow == recursiveMode.length - 1 || path.toColumn == recursiveMode.length - 1)) {
-                paths.add(path);
+            if ((path.toMundaneRow != fromMundaneRow || path.toMundaneColumn != fromMundaneColumn ||
+                    path.toRecursiveRow != fromRecursiveRow || path.toRecursiveColumn != fromRecursiveColumn)
+                    && (
+                    (path.toMundaneRow == 0 && path.toRecursiveRow == 0) ||
+                            (path.toMundaneRow == lastMundaneIndex && path.toRecursiveRow == lastRecursiveIndex) ||
+                            (path.toMundaneColumn == lastMundaneIndex && path.toRecursiveColumn == lastRecursiveIndex)
+            )) {
+                if (paths == null) {
+                    paths = new ArrayList<>();
+                }
+                paths.add(new RecursivePath(-1, -1, path.steps,
+                        path.toMundaneRow * offset + path.toRecursiveRow,
+                        path.toMundaneColumn * offset + path.toRecursiveColumn
+                ));
             }
 
-            var up = path.toRow - 1;
-            if (canStepTo(recursiveMode, recursiveExpansion, closed, up, path.toColumn)) {
-                open.add(new Path(up, path.toColumn, path.steps + 1));
-                closed[up][path.toColumn] = true;
+            if (path.toRecursiveRow - 1 < 0) {
+                stepTo(recursiveMode, open, closed, path, path.toMundaneRow - 1, path.toMundaneColumn, lastRecursiveIndex, path.toRecursiveColumn);
             }
-            var down = path.toRow + 1;
-            if (canStepTo(recursiveMode, recursiveExpansion, closed, down, path.toColumn)) {
-                open.add(new Path(down, path.toColumn, path.steps + 1));
-                closed[down][path.toColumn] = true;
+            if (path.toRecursiveRow + 1 > lastRecursiveIndex) {
+                stepTo(recursiveMode, open, closed, path, path.toMundaneRow + 1, path.toMundaneColumn, 0, path.toRecursiveColumn);
             }
-            var right = path.toColumn + 1;
-            if (canStepTo(recursiveMode, recursiveExpansion, closed, path.toRow, right)) {
-                open.add(new Path(path.toRow, right, path.steps + 1));
-                closed[path.toRow][right] = true;
+            if (path.toRecursiveColumn + 1 > lastRecursiveIndex) {
+                stepTo(recursiveMode, open, closed, path, path.toMundaneRow, path.toMundaneColumn + 1, path.toRecursiveRow, 0);
             }
+            var expansionPaths = expandRoom(recursiveMode[path.toMundaneRow][path.toMundaneColumn], recursiveExpansion);
+            Stream.of(expansionPaths.getFromTopPaths(), expansionPaths.getFromBottomPaths(), expansionPaths.getFromLeftPaths())
+                    .flatMap(map -> map.values().stream())
+                    .flatMap(Collection::stream)
+                    .forEach(expansionPath -> stepTo(open, closed, path.steps + expansionPath.steps,
+                            path.toMundaneRow, path.toMundaneColumn, expansionPath.getToRow(), expansionPath.getToColumn()));
         }
 
         return paths;
     }
 
-    private static boolean canStepTo(Room[][] recursiveMode, int recursiveExpansion, boolean[][] closed, int toRow, int toColumn) {
-        if (toRow < 0 || toRow >= recursiveMode.length || toColumn < 0) {
-            return false;
+    private static void stepTo(Room[][] recursiveMode, Collection<RecursivePath> open, Map<Position, Long> closed,
+                               RecursivePath from, int toMundaneRow, int toMundaneColumn, long toRecursiveRow, long toRecursiveColumn) {
+        if (toMundaneRow < 0 || toMundaneRow >= recursiveMode.length || toMundaneColumn < 0) {
+            return;
         }
-        var rowRecursiveMode = recursiveMode[toRow];
-        return toColumn < rowRecursiveMode.length && recursiveMode[toColumn] == '.' && !closed[toRow][toColumn];
+        var rowRecursiveMode = recursiveMode[toMundaneRow];
+        if (toMundaneColumn >= rowRecursiveMode.length) {
+            return;
+        }
+        stepTo(open, closed, from.steps + 1, toMundaneRow, toMundaneColumn, toRecursiveRow, toRecursiveColumn);
+    }
+
+    private static void stepTo(Collection<RecursivePath> open, Map<Position, Long> closed,
+                               long steps, int toMundaneRow, int toMundaneColumn, long toRecursiveRow, long toRecursiveColumn) {
+        var position = new Position(toMundaneRow, toMundaneColumn, toRecursiveRow, toRecursiveColumn);
+        var previousSteps = closed.get(position);
+        if (previousSteps != null && previousSteps <= steps) {
+            return;
+        }
+        open.add(new RecursivePath(toMundaneRow, toMundaneColumn, steps, toRecursiveRow, toRecursiveColumn));
+        closed.put(position, steps);
     }
 
     private static Paths computeMundanePaths(char[][] mundaneMode) {
@@ -234,15 +277,15 @@ public class Solution extends PuzzleSolver<Long, Long> {
 
     private static List<Path> computeMundanePath(char[][] mundaneMode, int fromRow, int fromColumn) {
         List<Path> paths = null;
-        Queue<MundanePath> open = new ArrayDeque<>();
-        open.add(new MundanePath(fromRow, fromColumn, 0));
+        Queue<Path> open = new ArrayDeque<>();
+        open.add(new Path(fromRow, fromColumn, 0));
         var closed = new boolean[mundaneMode.length][mundaneMode[0].length];
         closed[fromRow][fromColumn] = true;
 
         while (!open.isEmpty()) {
             var path = open.poll();
-            if ((path.toRow != fromRow || path.toColumn != fromColumn) &&
-                    (path.toRow == 0 || path.toRow == mundaneMode.length - 1 || path.toColumn == mundaneMode.length - 1)) {
+            if ((path.toMundaneRow != fromRow || path.toMundaneColumn != fromColumn) &&
+                    (path.toMundaneRow == 0 || path.toMundaneRow == mundaneMode.length - 1 || path.toMundaneColumn == mundaneMode.length - 1)) {
                 if (paths == null) {
                     paths = new ArrayList<>(3);
                 }
@@ -252,21 +295,21 @@ public class Solution extends PuzzleSolver<Long, Long> {
                 }
             }
 
-            stepTo(mundaneMode, open, closed, path, path.toRow - 1, path.toColumn);
-            stepTo(mundaneMode, open, closed, path, path.toRow + 1, path.toColumn);
-            stepTo(mundaneMode, open, closed, path, path.toRow, path.toColumn + 1);
+            stepTo(mundaneMode, open, closed, path, path.toMundaneRow - 1, path.toMundaneColumn);
+            stepTo(mundaneMode, open, closed, path, path.toMundaneRow + 1, path.toMundaneColumn);
+            stepTo(mundaneMode, open, closed, path, path.toMundaneRow, path.toMundaneColumn + 1);
         }
 
         return paths;
     }
 
-    private static void stepTo(char[][] mundaneMode, Collection<MundanePath> open, boolean[][] closed, MundanePath from, int toRow, int toColumn) {
+    private static void stepTo(char[][] mundaneMode, Collection<Path> open, boolean[][] closed, Path from, int toRow, int toColumn) {
         if (toRow < 0 || toRow >= mundaneMode.length || toColumn < 0) {
             return;
         }
         var rowMundaneMode = mundaneMode[toRow];
         if (toColumn < rowMundaneMode.length && rowMundaneMode[toColumn] == '.' && !closed[toRow][toColumn]) {
-            open.add(new MundanePath(toRow, toColumn, from.steps + 1));
+            open.add(new Path(toRow, toColumn, from.steps + 1));
             closed[toRow][toColumn] = true;
         }
     }
@@ -303,6 +346,18 @@ public class Solution extends PuzzleSolver<Long, Long> {
         private Map<Long, List<Path>> fromTopPaths;
         private Map<Long, List<Path>> fromBottomPaths;
 
+        private Map<Long, List<Path>> getFromLeftPaths() {
+            return fromLeftPaths != null ? fromLeftPaths : Map.of();
+        }
+
+        private Map<Long, List<Path>> getFromTopPaths() {
+            return fromTopPaths != null ? fromTopPaths : Map.of();
+        }
+
+        private Map<Long, List<Path>> getFromBottomPaths() {
+            return fromBottomPaths != null ? fromBottomPaths : Map.of();
+        }
+
         private void addFromLeftPaths(long fromLeftRow, List<Path> path) {
             if (path == null) {
                 return;
@@ -338,84 +393,117 @@ public class Solution extends PuzzleSolver<Long, Long> {
                 fromLeftPaths.forEach((fromLeftRow, paths) -> paths.forEach(path -> joiner.add("[" + fromLeftRow + ", 0] " + path)));
             }
             if (fromTopPaths != null) {
-                fromTopPaths.forEach((fromTopColumn, paths) -> paths.forEach(path -> joiner.add("[0, " + fromTopColumn + "] " + paths)));
+                fromTopPaths.forEach((fromTopColumn, paths) -> paths.forEach(path -> joiner.add("[0, " + fromTopColumn + "] " + path)));
             }
             if (fromBottomPaths != null) {
-                fromBottomPaths.forEach((fromBottomColumn, paths) -> paths.forEach(path -> joiner.add("[end, " + fromBottomColumn + "] " + paths)));
+                fromBottomPaths.forEach((fromBottomColumn, paths) -> paths.forEach(path -> joiner.add("[end, " + fromBottomColumn + "] " + path)));
             }
 
             return joiner.toString();
         }
     }
 
-    private static final class MundanePath extends Path {
-        private final int toRow;
-        private final int toColumn;
-
-        private MundanePath(int toRow, int toColumn, long steps) {
-            super(steps);
-            this.toRow = toRow;
-            this.toColumn = toColumn;
-        }
-
-        @Override
-        long getToRow() {
-            return toRow;
-        }
-
-        @Override
-        long getToColumn() {
-            return toColumn;
-        }
-    }
-
     private static final class RecursivePath extends Path {
-        private final long toRow;
-        private final long toColumn;
+        private final long toRecursiveRow;
+        private final long toRecursiveColumn;
 
-        private RecursivePath(long toRow, long toColumn, long steps) {
-            super(steps);
-            this.toRow = toRow;
-            this.toColumn = toColumn;
+        private RecursivePath(int toMundaneRow, int toMundaneColumn, long steps, long toRecursiveRow, long toRecursiveColumn) {
+            super(toMundaneRow, toMundaneColumn, steps);
+            this.toRecursiveRow = toRecursiveRow;
+            this.toRecursiveColumn = toRecursiveColumn;
         }
 
         @Override
-        long getToRow() {
-            return toRow;
+        public long getToRow() {
+            return toRecursiveRow;
         }
 
         @Override
-        long getToColumn() {
-            return toColumn;
+        public long getToColumn() {
+            return toRecursiveColumn;
         }
-    }
-
-    private static abstract class Path {
-        final long steps;
-
-        private Path(long steps) {
-            this.steps = steps;
-        }
-
-        abstract long getToRow();
-
-        abstract long getToColumn();
 
         @Override
         public String toString() {
-            return "→ [" + getToRow() + ", " + getToColumn() + "] = " + steps;
+            return toString(toRecursiveRow, toRecursiveColumn);
         }
 
         @Override
         public boolean equals(Object o) {
             if (o == null || getClass() != o.getClass()) return false;
-            Path that = (Path) o;
-            return getToRow() == that.getToRow() && getToColumn() == that.getToColumn() && steps == that.steps;
+            RecursivePath that = (RecursivePath) o;
+            return toMundaneRow == that.toMundaneRow && toMundaneColumn == that.toMundaneColumn && steps == that.steps
+                    && toRecursiveRow == that.toRecursiveRow && toRecursiveColumn == that.toRecursiveColumn;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(getToRow(), getToColumn(), steps);
+            return Objects.hash(toMundaneRow, toMundaneColumn, steps, toRecursiveRow, toRecursiveColumn);
+        }
+    }
+
+    private static class Path implements Comparable<Path> {
+        final int toMundaneRow;
+        final int toMundaneColumn;
+        final long steps;
+
+        private Path(int toMundaneRow, int toMundaneColumn, long steps) {
+            this.toMundaneRow = toMundaneRow;
+            this.toMundaneColumn = toMundaneColumn;
+            this.steps = steps;
+        }
+
+        public long getToRow() {
+            return toMundaneRow;
+        }
+
+        public long getToColumn() {
+            return toMundaneColumn;
+        }
+
+        @Override
+        public int compareTo(Path that) {
+            return Long.compare(this.steps, that.steps);
+        }
+
+        @Override
+        public String toString() {
+            return toString(toMundaneRow, toMundaneColumn);
+        }
+
+        String toString(long row, long column) {
+            return "→ [" + row + ", " + column + "] = " + steps;
+        }
+    }
+
+    private static final class Position {
+        private final int mundaneRow;
+        private final int mundaneColumn;
+        private final long recursiveRow;
+        private final long recursiveColumn;
+
+        private Position(int mundaneRow, int mundaneColumn, long recursiveRow, long recursiveColumn) {
+            this.mundaneRow = mundaneRow;
+            this.mundaneColumn = mundaneColumn;
+            this.recursiveRow = recursiveRow;
+            this.recursiveColumn = recursiveColumn;
+        }
+
+        @Override
+        public String toString() {
+            return "[[" + mundaneRow + ", " + mundaneColumn + "], [" + recursiveRow + ", " + recursiveColumn + "]]";
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (o == null || getClass() != o.getClass()) return false;
+            Position position = (Position) o;
+            return mundaneRow == position.mundaneRow && mundaneColumn == position.mundaneColumn && recursiveRow == position.recursiveRow && recursiveColumn == position.recursiveColumn;
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(mundaneRow, mundaneColumn, recursiveRow, recursiveColumn);
         }
     }
 
